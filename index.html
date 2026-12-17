@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Limpieza de datos</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f0;color:#182c28;font:16px/1.55 system-ui,sans-serif}
+header{background:#183831;color:#fff;padding:3rem max(5vw,1rem)}
+h1,h2,p{margin:0 0 .7rem}h1{font-size:clamp(2rem,6vw,4rem);letter-spacing:-.05em}
+main{max-width:1120px;margin:auto;padding:1.5rem 1rem 4rem}
+section{background:white;border:1px solid #d5ded5;border-radius:16px;padding:1.25rem;margin-bottom:1rem}
+label{display:block;margin:.7rem 0 .25rem;font-weight:600}
+input,select,button{font:inherit;max-width:100%}select,input[type=text]{padding:.45rem;border:1px solid #81948c;border-radius:6px}
+button{cursor:pointer;background:#195f4c;color:white;border:0;border-radius:8px;padding:.55rem .85rem;margin:.4rem .4rem .4rem 0}button:hover{background:#113f33}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.5rem;border-bottom:1px solid #dde4dd;overflow-wrap:anywhere}th{background:#eef3ed}
+.muted{color:#48615a}.error{color:#a02722}fieldset{border:1px solid #d5ded5;border-radius:8px;margin:1rem 0}fieldset label{display:inline-block;margin:.3rem .8rem .3rem 0}
+[hidden]{display:none}
+</style>
+<header><h1>Limpieza de datos</h1><p>Revisa los cambios antes de descargar una copia limpia.</p></header>
+<main>
+<section>
+<h2>Cargar archivo</h2>
+<label for="file">CSV, TSV o JSON</label><input id="file" type="file" accept=".csv,.tsv,.txt,.json">
+<button id="example">Cargar ejemplo</button>
+<label for="separator">Separador del archivo</label>
+<select id="separator"><option value="">Detectar automáticamente</option><option value=",">Coma</option><option value=";">Punto y coma</option><option value="tab">Tabulación</option></select>
+<p class="muted">Para Excel o SQL, exporta los datos a CSV. El procesamiento ocurre en este navegador.</p>
+<p id="status" role="status"></p>
+</section>
+<section id="settings" hidden>
+<h2>Reglas de limpieza</h2>
+<fieldset><legend>Elige qué aplicar</legend>
+<label><input id="trim" type="checkbox" checked> Quitar espacios al inicio y al final</label>
+<label><input id="duplicates" type="checkbox" checked> Eliminar filas idénticas</label>
+<label><input id="empty" type="checkbox" checked> Eliminar filas vacías</label>
+</fieldset>
+<label for="markers">Textos que quieres convertir en celdas vacías</label>
+<input id="markers" type="text" placeholder="Ej. N/A, NULL, sin dato">
+<fieldset><legend>Reemplazo exacto en una columna (opcional)</legend>
+<label for="column">Columna</label><select id="column"></select>
+<label for="find">Valor a buscar</label><input id="find" type="text">
+<label for="replace">Valor nuevo</label><input id="replace" type="text">
+</fieldset>
+<button id="apply">Actualizar vista previa</button>
+</section>
+<section id="result" hidden>
+<h2>Resultado de la limpieza</h2><p id="summary" role="status"></p>
+<div id="report"></div>
+<details open><summary>Primeras 10 filas después de la limpieza</summary><div id="preview"></div></details>
+<button id="download">Descargar CSV limpio</button>
+</section>
+</main>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const format = value => String(value ?? "");
+function parseDelimited(source, selected) {
+  const header = source.match(/^(?:"(?:[^"]|"")*"|[^"\r\n])*/)?.[0] || "";
+  const unquoted = header.replace(/"(?:[^"]|"")*"/g, "");
+  const delimiters = ["\t", ";", ","].map(char => [char, unquoted.split(char).length]);
+  const delimiter = selected || (delimiters.sort((a,b) => b[1] - a[1])[0][1] > 1 ? delimiters[0][0] : ",");
+  const rows = [];
+  let row = [], value = "", quoted = false, closed = false;
+  for (let index = 0; index < source.length; index++) {
+    const char = source[index];
+    if (quoted) {
+      if (char !== '"') value += char;
+      else if (source[index + 1] === '"') { value += '"'; index++; }
+      else { quoted = false; closed = true; }
+    } else if (char === delimiter || char === "\n" || char === "\r") {
+      row.push(value); value = ""; closed = false;
+      if (char !== delimiter) {
+        rows.push(row); row = [];
+        if (char === "\r" && source[index + 1] === "\n") index++;
+      }
+    } else if (char === '"' && value === "" && !closed) quoted = true;
+    else if (closed || char === '"') throw new Error("Hay comillas inválidas en el archivo delimitado.");
+    else value += char;
+  }
+  if (quoted) throw new Error("Hay un campo entre comillas sin cerrar.");
+  if (row.length || value || closed) rows.push([...row, value]);
+  return rows;
+}
+
+
+function element(tag, value, parent) {
+  const node = document.createElement(tag);
+  node.textContent = format(value);
+  if (parent) parent.append(node);
+  return node;
+}
+
+function table(parent, headers, rows) {
+  const scroll = element("div", "", parent);
+  scroll.className = "scroll";
+  const grid = element("table", "", scroll);
+  const header = grid.createTHead().insertRow();
+  headers.forEach(name => element("th",name,header).scope = "col");
+  const body = grid.createTBody();
+  rows.forEach(row => {
+    const line = body.insertRow();
+    row.forEach(value => element("td",value,line));
+  });
+}
+
+
+let original, cleaned, loadedFile, sequence = 0;
+function read(source,name,separator) {
+  source = source.replace(/^\uFEFF/,"");
+  let headers, rows;
+  if (/\.json$/i.test(name)) {
+    const records = JSON.parse(source);
+    if (!Array.isArray(records) || records.some(row => !row || typeof row !== "object" || Array.isArray(row) ||
+        Object.values(row).some(value => value !== null && typeof value === "object"))) {
+      throw new Error("El JSON debe contener una lista de objetos planos.");
+    }
+    headers = [...new Set(records.flatMap(Object.keys))];
+    rows = records.map(row => headers.map(key => Object.hasOwn(row,key) ? format(row[key]) : ""));
+  } else {
+    [headers,...rows] = parseDelimited(source,separator);
+  }
+  if (!headers?.length || !rows.length) throw new Error("El archivo debe tener encabezados y filas.");
+  rows = rows.map(row => row.length === 1 && row[0] === "" ? Array(headers.length).fill("") : row);
+  if (headers.length > 200 || rows.length > 50000) throw new Error("El límite es de 200 columnas y 50.000 filas.");
+  if (rows.some(row => row.length !== headers.length)) throw new Error("Hay filas con una cantidad de campos diferente del encabezado. Revisa el separador.");
+  const used = new Set();
+  headers = headers.map((header,i) => {
+    const base = header.trim() || "Columna " + (i+1);
+    let name = base, suffix = 2;
+    while (used.has(name)) name = base + " (" + suffix++ + ")";
+    used.add(name);
+    return name;
+  });
+  return {headers,rows};
+}
+function clean(rows, rules) {
+  const seen = new Set();
+  const counts = {spaces:0,markers:0,replaced:0,empty:0,duplicates:0};
+  const output = [];
+  for (const row of rows) {
+    const next = row.map((cell,i) => {
+      let value = rules.trim ? cell.trim() : cell;
+      if (value !== cell) counts.spaces++;
+      if (rules.markers.has(value.trim().toLowerCase()) && value !== "") { value = ""; counts.markers++; }
+      if (i === rules.column && value === rules.find && value !== rules.replace) { value = rules.replace; counts.replaced++; }
+      return value;
+    });
+    if (rules.empty && next.every(value => value.trim() === "")) { counts.empty++; continue; }
+    if (rules.duplicates) {
+      const key = JSON.stringify(next);
+      if (seen.has(key)) { counts.duplicates++; continue; }
+      seen.add(key);
+    }
+    output.push(next);
+  }
+  return {output,counts};
+}
+function refresh() {
+  const column = byId("column").value;
+  const {output,counts} = clean(original.rows,{
+    trim:byId("trim").checked, duplicates:byId("duplicates").checked, empty:byId("empty").checked,
+    markers:new Set(byId("markers").value.split(",").map(value=>value.trim().toLowerCase()).filter(Boolean)),
+    column:column === "" ? -1 : Number(column), find:byId("find").value, replace:byId("replace").value
+  });
+  cleaned = output;
+  byId("download").disabled = false;
+  byId("result").hidden = false;
+  byId("summary").textContent = original.rows.length + " filas de entrada · " + output.length + " filas en el resultado · " +
+    counts.duplicates + " duplicadas y " + counts.empty + " vacías retiradas · " + counts.spaces + " celdas recortadas · " +
+    counts.markers + " valores convertidos en vacíos · " + counts.replaced + " reemplazos.";
+  byId("report").replaceChildren();
+  table(byId("report"),["Columna","Vacíos de origen","Vacíos en resultado","Valores distintos en resultado"],
+    original.headers.map((name,i) => [name,original.rows.filter(row=>row[i].trim()==="").length,
+      output.filter(row=>row[i].trim()==="").length,new Set(output.map(row=>row[i]).filter(value=>value.trim()!=="")).size]));
+  byId("preview").replaceChildren();
+  table(byId("preview"),original.headers,output.slice(0,10));
+}
+function load() {
+  const status = byId("status");
+  try {
+    const separator = byId("separator").value;
+    original = read(loadedFile.source,loadedFile.name,separator === "tab" ? "\t" : separator);
+    byId("column").replaceChildren();
+    element("option","Sin reemplazo",byId("column")).value = "";
+    original.headers.forEach((name,i)=>element("option",name,byId("column")).value = i);
+    byId("settings").hidden = false;
+    status.className = "";
+    status.textContent = "Archivo cargado · " + loadedFile.name;
+    refresh();
+  } catch (error) {
+    byId("settings").hidden = byId("result").hidden = true;
+    status.textContent = error.message;
+    status.className = "error";
+  }
+}
+byId("example").onclick = () => {
+  sequence++;
+  byId("separator").value = "";
+  byId("file").value = "";
+  loadedFile = {name:"ejemplo.csv",source:"Nombre,Ciudad,Monto\n Ana ,Quito,25\nAna,Quito,25\nLuis,Cuenca,N/A\n,,\nSara,Cuenca,60"};
+  load();
+};
+byId("file").onchange = async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  const ticket = ++sequence;
+  try {
+    if (file.size > 12 * 1024 * 1024) throw new Error("El archivo supera 12 MB.");
+    const source = await file.text();
+    if (ticket !== sequence) return;
+    loadedFile = {source,name:file.name};
+    load();
+  } catch (error) {
+    if (ticket !== sequence) return;
+    loadedFile = undefined;
+    byId("settings").hidden = byId("result").hidden = true;
+    byId("status").textContent = error.message;
+    byId("status").className = "error";
+  }
+};
+byId("separator").onchange = () => { if (loadedFile) load(); };
+byId("apply").onclick = refresh;
+byId("settings").oninput = () => { byId("download").disabled = true; };
+function csv(headers,rows) {
+  return [headers,...rows].map(row => row.map(value => {
+    const safe = /^[\s]*[=+@-]/.test(value) && !/^[+-]\d+(?:[.,]\d+)?(?:e[+-]?\d+)?$/i.test(value) ? "'" + value : value;
+    return '"' + safe.replace(/"/g,'""') + '"';
+  }).join(",")).join("\r\n");
+}
+byId("download").onclick = () => {
+  const url = URL.createObjectURL(new Blob(["\uFEFF",csv(original.headers,cleaned)],{type:"text/csv;charset=utf-8"}));
+  const link = document.createElement("a");
+  link.href = url; link.download = "datos-limpios.csv"; link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+</script>
+</html>
+
