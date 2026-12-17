@@ -28,6 +28,14 @@ button{cursor:pointer;background:#195f4c;color:white;border:0;border-radius:8px;
 <p class="muted">Para Excel o SQL, exporta los datos a CSV. El procesamiento ocurre en este navegador.</p>
 <p id="status" role="status"></p>
 </section>
+<section id="importPreview" hidden>
+<h2>Datos que se van a importar</h2>
+<p class="muted">Revisa el archivo antes de aplicar las reglas de limpieza.</p>
+<div id="importTable"></div>
+<p id="importRange" role="status"></p>
+<button id="importPrevious" type="button">Anterior</button>
+<button id="importNext" type="button">Siguiente</button>
+</section>
 <section id="settings" hidden>
 <h2>Reglas de limpieza</h2>
 <fieldset><legend>Elige qué aplicar</legend>
@@ -42,7 +50,7 @@ button{cursor:pointer;background:#195f4c;color:white;border:0;border-radius:8px;
 <label for="find">Valor a buscar</label><input id="find" type="text">
 <label for="replace">Valor nuevo</label><input id="replace" type="text">
 </fieldset>
-<button id="apply">Actualizar vista previa</button>
+<button id="apply">Aplicar limpieza</button>
 </section>
 <section id="result" hidden>
 <h2>Resultado de la limpieza</h2><p id="summary" role="status"></p>
@@ -105,7 +113,8 @@ function table(parent, headers, rows) {
 }
 
 
-let original, cleaned, loadedFile, sequence = 0;
+let original, cleaned, loadedFile, sequence = 0, importPage = 0;
+const pageSize = 25;
 function read(source,name,separator) {
   source = source.replace(/^\uFEFF/,"");
   let headers, rows;
@@ -124,6 +133,7 @@ function read(source,name,separator) {
   rows = rows.map(row => row.length === 1 && row[0] === "" ? Array(headers.length).fill("") : row);
   if (headers.length > 200 || rows.length > 50000) throw new Error("El límite es de 200 columnas y 50.000 filas.");
   if (rows.some(row => row.length !== headers.length)) throw new Error("Hay filas con una cantidad de campos diferente del encabezado. Revisa el separador.");
+  const importHeaders = headers;
   const used = new Set();
   headers = headers.map((header,i) => {
     const base = header.trim() || "Columna " + (i+1);
@@ -132,7 +142,7 @@ function read(source,name,separator) {
     used.add(name);
     return name;
   });
-  return {headers,rows};
+  return {headers,importHeaders,rows};
 }
 function clean(rows, rules) {
   const seen = new Set();
@@ -176,6 +186,16 @@ function refresh() {
   byId("preview").replaceChildren();
   table(byId("preview"),original.headers,output.slice(0,10));
 }
+function showImportPage() {
+  const {importHeaders,rows} = original;
+  const start = importPage * pageSize;
+  const end = Math.min(start + pageSize,rows.length);
+  byId("importTable").replaceChildren();
+  table(byId("importTable"),importHeaders.map(value => value || "(sin nombre)"),rows.slice(start,end));
+  byId("importRange").textContent = `Filas ${start+1}–${end} de ${rows.length} · ${importHeaders.length} columnas`;
+  byId("importPrevious").disabled = start === 0;
+  byId("importNext").disabled = end === rows.length;
+}
 function load() {
   const status = byId("status");
   try {
@@ -184,12 +204,15 @@ function load() {
     byId("column").replaceChildren();
     element("option","Sin reemplazo",byId("column")).value = "";
     original.headers.forEach((name,i)=>element("option",name,byId("column")).value = i);
+    importPage = 0;
+    showImportPage();
+    byId("importPreview").hidden = false;
     byId("settings").hidden = false;
+    byId("result").hidden = true;
     status.className = "";
     status.textContent = "Archivo cargado · " + loadedFile.name;
-    refresh();
   } catch (error) {
-    byId("settings").hidden = byId("result").hidden = true;
+    byId("importPreview").hidden = byId("settings").hidden = byId("result").hidden = true;
     status.textContent = error.message;
     status.className = "error";
   }
@@ -214,12 +237,14 @@ byId("file").onchange = async event => {
   } catch (error) {
     if (ticket !== sequence) return;
     loadedFile = undefined;
-    byId("settings").hidden = byId("result").hidden = true;
+    byId("importPreview").hidden = byId("settings").hidden = byId("result").hidden = true;
     byId("status").textContent = error.message;
     byId("status").className = "error";
   }
 };
 byId("separator").onchange = () => { if (loadedFile) load(); };
+byId("importPrevious").onclick = () => { importPage--; showImportPage(); };
+byId("importNext").onclick = () => { importPage++; showImportPage(); };
 byId("apply").onclick = refresh;
 byId("settings").oninput = () => { byId("download").disabled = true; };
 function csv(headers,rows) {
