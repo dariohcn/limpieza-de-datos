@@ -17,6 +17,17 @@ button{cursor:pointer;background:#195f4c;color:white;border:0;border-radius:8px;
 .muted{color:#48615a}.error{color:#a02722}fieldset{border:1px solid #d5ded5;border-radius:8px;margin:1rem 0}fieldset label{display:inline-block;margin:.3rem .8rem .3rem 0}
 [hidden]{display:none}
 </style>
+<style>
+dialog{padding:0;border:1px solid #b8c9bf;border-radius:16px;color:inherit;width:min(1200px,96vw);max-width:none;max-height:92vh;box-shadow:0 18px 70px #142a2666}
+dialog::backdrop{background:#102721aa}
+.import-layout{display:flex;flex-direction:column;max-height:90vh}
+.import-top,.import-actions{padding:.8rem 1.15rem}.import-actions{border-top:1px solid #d5ded5;display:flex;align-items:center;flex-wrap:wrap;gap:.35rem}
+#importTable{overflow:auto;min-height:0;border-block:1px solid #d5ded5}
+#importTable>.scroll{overflow:visible}
+#importTable td,#importTable th{white-space:pre-wrap;min-width:7rem;max-width:22rem}
+#importTable th{position:sticky;top:0}
+#importRange{margin:0 auto 0 0}button:disabled{opacity:.55;cursor:default}.secondary{background:white;color:#195f4c;border:1px solid #81948c}.secondary:hover{background:#eef3ed}
+</style>
 <header><h1>Limpieza de datos</h1><p>Revisa los cambios antes de descargar una copia limpia.</p></header>
 <main>
 <section>
@@ -28,14 +39,22 @@ button{cursor:pointer;background:#195f4c;color:white;border:0;border-radius:8px;
 <p class="muted">Para Excel o SQL, exporta los datos a CSV. El procesamiento ocurre en este navegador.</p>
 <p id="status" role="status"></p>
 </section>
-<section id="importPreview" hidden>
-<h2>Datos que se van a importar</h2>
-<p class="muted">Revisa el archivo antes de aplicar las reglas de limpieza.</p>
+<dialog id="importPreview" aria-labelledby="importTitle" aria-describedby="importDescription">
+<div class="import-layout">
+<div class="import-top">
+<h2 id="importTitle">Revisar datos antes de importar</h2>
+<p id="importDescription" class="muted"></p>
+</div>
 <div id="importTable"></div>
+<div class="import-actions">
 <p id="importRange" role="status"></p>
-<button id="importPrevious" type="button">Anterior</button>
-<button id="importNext" type="button">Siguiente</button>
-</section>
+<button id="importPrevious" type="button" class="secondary">Anterior</button>
+<button id="importNext" type="button" class="secondary">Siguiente</button>
+<button id="cancelImport" type="button" class="secondary" autofocus>Cancelar</button>
+<button id="confirmImport" type="button">Importar datos</button>
+</div>
+</div>
+</dialog>
 <section id="settings" hidden>
 <h2>Reglas de limpieza</h2>
 <fieldset><legend>Elige qué aplicar</legend>
@@ -113,8 +132,15 @@ function table(parent, headers, rows) {
 }
 
 
-let original, cleaned, loadedFile, sequence = 0, importPage = 0;
+let original, cleaned, pending, loadedFile, sequence = 0, importPage = 0;
 const pageSize = 25;
+function decodeFile(buffer) {
+  const bytes = new Uint8Array(buffer);
+  if (bytes[0] === 255 && bytes[1] === 254) return new TextDecoder("utf-16le").decode(bytes);
+  if (bytes[0] === 254 && bytes[1] === 255) return new TextDecoder("utf-16be").decode(bytes);
+  try { return new TextDecoder("utf-8",{fatal:true}).decode(bytes); }
+  catch { return new TextDecoder("windows-1252").decode(bytes); }
+}
 function read(source,name,separator) {
   source = source.replace(/^\uFEFF/,"");
   let headers, rows;
@@ -187,11 +213,12 @@ function refresh() {
   table(byId("preview"),original.headers,output.slice(0,10));
 }
 function showImportPage() {
-  const {importHeaders,rows} = original;
+  const {importHeaders,rows} = pending;
   const start = importPage * pageSize;
   const end = Math.min(start + pageSize,rows.length);
   byId("importTable").replaceChildren();
   table(byId("importTable"),importHeaders.map(value => value || "(sin nombre)"),rows.slice(start,end));
+  byId("importTable").scrollTop = 0;
   byId("importRange").textContent = `Filas ${start+1}–${end} de ${rows.length} · ${importHeaders.length} columnas`;
   byId("importPrevious").disabled = start === 0;
   byId("importNext").disabled = end === rows.length;
@@ -200,19 +227,14 @@ function load() {
   const status = byId("status");
   try {
     const separator = byId("separator").value;
-    original = read(loadedFile.source,loadedFile.name,separator === "tab" ? "\t" : separator);
-    byId("column").replaceChildren();
-    element("option","Sin reemplazo",byId("column")).value = "";
-    original.headers.forEach((name,i)=>element("option",name,byId("column")).value = i);
+    pending = read(loadedFile.source,loadedFile.name,separator === "tab" ? "\t" : separator);
     importPage = 0;
     showImportPage();
-    byId("importPreview").hidden = false;
-    byId("settings").hidden = false;
-    byId("result").hidden = true;
-    status.className = "";
-    status.textContent = "Archivo cargado · " + loadedFile.name;
+    byId("importDescription").textContent = loadedFile.name + " · Confirma para importar estas filas y habilitar la limpieza.";
+    if (!byId("importPreview").open) byId("importPreview").showModal();
   } catch (error) {
-    byId("importPreview").hidden = byId("settings").hidden = byId("result").hidden = true;
+    pending = undefined;
+    if (byId("importPreview").open) byId("importPreview").close();
     status.textContent = error.message;
     status.className = "error";
   }
@@ -230,14 +252,14 @@ byId("file").onchange = async event => {
   const ticket = ++sequence;
   try {
     if (file.size > 12 * 1024 * 1024) throw new Error("El archivo supera 12 MB.");
-    const source = await file.text();
+    const source = decodeFile(await file.arrayBuffer());
     if (ticket !== sequence) return;
     loadedFile = {source,name:file.name};
     load();
   } catch (error) {
     if (ticket !== sequence) return;
     loadedFile = undefined;
-    byId("importPreview").hidden = byId("settings").hidden = byId("result").hidden = true;
+    pending = undefined;
     byId("status").textContent = error.message;
     byId("status").className = "error";
   }
@@ -245,6 +267,32 @@ byId("file").onchange = async event => {
 byId("separator").onchange = () => { if (loadedFile) load(); };
 byId("importPrevious").onclick = () => { importPage--; showImportPage(); };
 byId("importNext").onclick = () => { importPage++; showImportPage(); };
+function cancelImport() {
+  pending = undefined;
+  loadedFile = undefined;
+  byId("file").value = "";
+  byId("importPreview").close();
+  byId("status").className = "";
+  byId("status").textContent = "Importación cancelada.";
+}
+byId("cancelImport").onclick = cancelImport;
+byId("importPreview").oncancel = event => { event.preventDefault(); cancelImport(); };
+byId("confirmImport").onclick = () => {
+  if (!pending) return;
+  original = pending;
+  pending = undefined;
+  const filename = loadedFile.name;
+  loadedFile = undefined;
+  byId("file").value = "";
+  byId("column").replaceChildren();
+  element("option","Sin reemplazo",byId("column")).value = "";
+  original.headers.forEach((name,i)=>element("option",name,byId("column")).value = i);
+  byId("settings").hidden = false;
+  byId("result").hidden = true;
+  byId("status").className = "";
+  byId("status").textContent = `Archivo importado · ${filename} · ${original.rows.length} filas`;
+  byId("importPreview").close();
+};
 byId("apply").onclick = refresh;
 byId("settings").oninput = () => { byId("download").disabled = true; };
 function csv(headers,rows) {
