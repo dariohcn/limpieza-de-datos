@@ -82,6 +82,33 @@ dialog::backdrop{background:#102721aa}
 #profileScatter{width:100%;height:auto;display:block}
 @media(max-width:760px){.profile-workbench{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:470px){.profile-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+:root{--ease-out:cubic-bezier(.2,.8,.2,1);--navy:#0d1a2d;--mint:#76edc8}
+body{background:#f1f5f6;color:#172737}
+header{background:linear-gradient(115deg,#0e1d30,#163a48);padding-block:2.15rem}
+button,select,input,summary,a{transition:background-color .18s var(--ease-out),border-color .18s var(--ease-out),box-shadow .18s var(--ease-out),color .18s var(--ease-out)}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible,#profileScatter:focus-visible{outline:3px solid #2ea990;outline-offset:3px}
+.profile-catalog tr.active td:first-child{box-shadow:inset 3px 0 #168a74}
+.profile-pane,.quality-dashboard{box-shadow:0 6px 22px #112f3710}
+.scatter-card{background:var(--navy);color:#edf8fb;margin:1rem 0 .45rem;padding:clamp(.7rem,2vw,1.25rem);border:1px solid #25425b;border-radius:14px;box-shadow:0 8px 24px #10223030}
+.scatter-top{display:flex;justify-content:space-between;align-items:flex-start;gap:.6rem;flex-wrap:wrap}
+.scatter-top h4{font-size:clamp(1.05rem,2vw,1.45rem);margin:0}
+.scatter-caption,.scatter-card .muted{color:#b8cbd8;font-size:.83rem;margin:.35rem 0}
+.scatter-view{position:relative;margin:.75rem 0}
+#profileScatter{display:block;width:100%;height:clamp(270px,48vw,430px);border-radius:6px;outline-offset:2px}
+.scatter-legend{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;font-size:.76rem;color:#d3e7ef}
+.scatter-legend span{display:inline-flex;gap:.3rem;align-items:center}
+.scatter-legend i{background:var(--mint);border-radius:50%;display:inline-block;opacity:.8}
+.scatter-tooltip{position:absolute;pointer-events:none;z-index:2;background:#e9fbf6;color:#102d33;border-radius:6px;padding:.35rem .55rem;font-size:.8rem;box-shadow:0 6px 18px #0004;max-width:min(16rem,90%);white-space:normal}
+.scatter-reader{font-size:.82rem;color:#d2efe6;margin:.35rem 0}
+.scatter-reader:empty{display:none}
+.scatter-data{padding:.6rem .35rem}
+.quick-replace{margin:.8rem 0;border:1px solid #d2e0e1;border-radius:10px;padding:.65rem .85rem;background:#f7fbfc}
+.quick-replace summary{font-weight:650;cursor:pointer}
+.quick-replace p{font-size:.9rem;margin:.45rem 0}
+.replace-examples{display:flex;flex-wrap:wrap;gap:.35rem;margin-bottom:.5rem}
+.replace-examples button{margin:0;max-width:100%;overflow-wrap:anywhere;padding:.3rem .55rem}
+#replaceFeedback{color:#315c55;margin:.6rem 0}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0s!important;transition-duration:0s!important;scroll-behavior:auto!important}}
 </style><header><h1>Minería de datos</h1><p>Prepara tu archivo, aplica una técnica y documenta la decisión.</p></header>
 <main><nav aria-label="Etapas disponibles" class="workflow-links"><a href="#file">1. Importar</a><a id="jumpClean" href="#cleanStep" hidden>2. Limpiar</a><a id="jumpPrepare" href="#prepare" hidden>3. Preparar</a><a id="jumpMine" href="#mining" hidden>4. Minería</a><a id="jumpEvaluate" href="#evaluation" hidden>5. Evaluar</a><a id="jumpDecide" href="#action" hidden>6. Decidir</a></nav>
 <section>
@@ -143,8 +170,18 @@ dialog::backdrop{background:#102721aa}
 <button id="compareColumns" type="button">Calcular correlación</button>
 <p id="relationResult" role="status"></p>
 <div id="relationPlot" hidden>
-<canvas id="profileScatter" width="680" height="300" role="img" aria-label="Gráfico de dispersión de las variables seleccionadas"></canvas>
+<figure class="scatter-card">
+<figcaption class="scatter-top">
+<div><h4 id="scatterTitle">Gráfico de dispersión</h4><p id="scatterMode" class="scatter-caption"></p></div>
+<div class="scatter-legend" id="scatterLegend" aria-label="Tamaño de los puntos según la cantidad de registros"></div>
+</figcaption>
+<div class="scatter-view"><canvas id="profileScatter" width="680" height="360" tabindex="0" role="img" aria-describedby="scatterHint"></canvas>
+<div id="scatterTooltip" class="scatter-tooltip" hidden></div></div>
+<p id="scatterHint" class="scatter-caption">Pasa el cursor, toca un punto o usa las flechas del teclado para ver sus valores.</p>
+<p id="scatterReadout" class="scatter-reader" role="status"></p>
 <p id="pointCount" class="muted"></p>
+</figure>
+<details class="scatter-data"><summary>Ver concentraciones de datos</summary><div id="scatterTable"></div></details>
 </div>
 </details>
 <h4 id="qualityHeading">Diagnóstico y filas con problemas</h4>
@@ -214,11 +251,20 @@ dialog::backdrop{background:#102721aa}
 </fieldset>
 <label for="markers">Textos que quieres convertir en celdas vacías</label>
 <input id="markers" type="text" value="N/A, NULL, NaN" placeholder="Ej. N/A, NULL, sin dato">
-<details><summary>Reemplazar un valor específico</summary><fieldset><legend>Reemplazo exacto por columna</legend>
-<label for="column">Columna</label><select id="column"></select>
-<label for="find">Valor a buscar</label><input id="find" type="text">
-<label for="replace">Valor nuevo</label><input id="replace" type="text">
-</fieldset></details>
+<details class="quick-replace">
+<summary>Corregir un valor de una columna (opcional)</summary>
+<p class="muted">Si ves un dato escrito de forma incorrecta, elige la columna y corrígelo. Por ejemplo, cambiar «NO» por «No».</p>
+<label for="column">1. Elige la columna</label><select id="column"></select>
+<div id="replaceControls" hidden>
+<label for="find">2. Elige o escribe el valor que ya existe</label>
+<p class="muted">Valores más frecuentes de esta columna. Pulsa uno para seleccionarlo.</p>
+<div id="replaceExamples" class="replace-examples"></div>
+<input id="find" type="text" placeholder="Valor actual">
+<label for="replace">3. Escribe cómo debe quedar</label><input id="replace" type="text" placeholder="Valor corregido">
+<p id="replaceFeedback" role="status"></p>
+</div>
+</details>
+
 
 <fieldset><legend>Completar celdas faltantes al exportar el CSV</legend>
 <label for="fillColumn">Columna</label><select id="fillColumn"></select>
@@ -463,7 +509,7 @@ function refresh() {
   const {output,counts} = clean(original.rows,{
     trim:byId("trim").checked, duplicates:byId("duplicates").checked, empty:byId("empty").checked,
     markers:new Set(byId("markers").value.split(",").map(value=>value.trim().toLowerCase()).filter(Boolean)),
-    column:column === "" ? -1 : Number(column), find:byId("find").value, replace:byId("replace").value
+    column:column === "" || byId("find").value === "" ? -1 : Number(column), find:byId("find").value, replace:byId("replace").value
   });
   const config = readCleanRules();
   const changed = applyValueRules(output,config);
@@ -555,6 +601,7 @@ byId("confirmImport").onclick = () => {
   showUnderstanding();
   initializeCleanVisuals();
   initializeCleanRules();
+  resetQuickReplace();
   pending = undefined;
   const filename = loadedFile.name;
   loadedFile = undefined;
@@ -571,7 +618,7 @@ byId("confirmImport").onclick = () => {
 byId("apply").onclick = () => {
   try { refresh(); byId("cleanComparison").scrollIntoView?.({block:"start",behavior:"smooth"}); } catch (error) { byId("imputationStatus").textContent = error.message; }
 };
-byId("settings").oninput = event => { if (["qualityKind","chartColumn"].includes(event.target.id)) return; byId("download").disabled = true; byId("cleanLog").disabled = true; resetMining(); clearCleanOutcome(); };
+byId("settings").oninput = event => { if (["qualityKind","chartColumn"].includes(event.target.id)) return; byId("download").disabled = true; byId("cleanLog").disabled = true; if (["column","find","replace","trim","markers"].includes(event.target.id)) updateQuickReplace(); resetMining(); clearCleanOutcome(); };
 function csv(headers,rows) {
   return [headers,...rows].map(row => row.map(value => {
     const safe = /^[\s]*[=+@-]/.test(value) && !/^[+-]\d+(?:[.,]\d+)?(?:e[+-]?\d+)?$/i.test(value) ? "'" + value : value;
@@ -1259,6 +1306,7 @@ function renderVariableProfile(column) {
   if (column.numbers && !continuous) entries.sort((a,b)=>asNumber(a.label)-asNumber(b.label));
   drawBars(element("div","",panel),entries,"");
   if (!continuous && column.counts.length>12) element("p","Se muestran los 12 valores más frecuentes.",panel).className="profile-detail-note";
+  animatePanel(panel);
 }
 
 byId("profileSearch").oninput = byId("profileFilter").onchange = () => { profilePage=0;renderProfileCatalog(); };
@@ -1293,40 +1341,6 @@ function compareColumns() {
   drawScatter(pairs,original.headers[Number(x)],original.headers[Number(y)]);
 }
 
-function drawScatter(pairs,xLabel,yLabel) {
-  const canvas=byId("profileScatter");
-  const context=canvas.getContext?.("2d");
-  if (!context) return;
-  const count=Math.min(pairs.length,1000), width=canvas.width,height=canvas.height;
-  const left=85,right=width-18,top=24,bottom=height-54;
-  context.clearRect(0,0,width,height);
-  const scale = index => {
-    let low=Infinity, high=-Infinity;
-    pairs.forEach(pair=>{low=Math.min(low,pair[index]);high=Math.max(high,pair[index]);});
-    const divisor=Math.max(Math.abs(low),Math.abs(high),1);
-    return {low,high,position:value=>high === low ? 0.5 : (value/divisor-low/divisor)/(high/divisor-low/divisor)};
-  };
-  const x=scale(0),y=scale(1);
-  context.strokeStyle="#bdcec2";
-  context.strokeRect(left,top,right-left,bottom-top);
-  context.fillStyle="#31564b";
-  context.font="13px system-ui";
-  context.fillText(yLabel,left,16);
-  context.fillText(xLabel,left,bottom+43);
-  context.fillText(format(x.low),left,bottom+18);
-  context.fillText(format(x.high),right-context.measureText(format(x.high)).width,bottom+18);
-  context.fillText(format(y.low),8,bottom);
-  context.fillText(format(y.high),8,top+10);
-  context.fillStyle="rgba(22,110,82,.42)";
-  for (let i=0;i<count;i++) {
-    const point=pairs[Math.floor(i*pairs.length/count)];
-    const a=left+x.position(point[0])*(right-left),b=bottom-y.position(point[1])*(bottom-top);
-    context.beginPath();context.arc(a,b,2.7,0,Math.PI*2);context.fill();
-  }
-  canvas.setAttribute("aria-label",`Gráfico de dispersión de ${xLabel} y ${yLabel}`);
-  byId("pointCount").textContent=`${format(count)} de ${format(pairs.length)} puntos representados.`;
-  byId("relationPlot").hidden=false;
-}
 
 byId("compareColumns").onclick = compareColumns;
 byId("scanQuality").onclick = () => { showUnderstanding(); showQuality(); };
@@ -1906,6 +1920,225 @@ byId("cleanLog").onclick=()=>{
   link.href=url;link.download="registro-limpieza.txt";link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
+
+function resetQuickReplace() {
+  const column = byId("column");
+  column.value = "";
+  if (column.options[0]) column.options[0].textContent = "Seleccionar columna";
+  byId("find").value = byId("replace").value = "";
+  updateQuickReplace();
+}
+
+function updateQuickReplace() {
+  if (!original) return;
+  const selected=byId("column").value;
+  const controls=byId("replaceControls");
+  controls.hidden=selected==="";
+  if (selected==="") return;
+  const index=Number(selected);
+  const markers=markerSet(byId("markers").value);
+  const trim=byId("trim").checked;
+  const values=original.rows.map(row=>trim?row[index].trim():row[index])
+    .filter(value=>value.trim() && !markers.has(value.trim().toLowerCase()));
+  const suggestions=byId("replaceExamples");
+  suggestions.replaceChildren();
+  frequencies(values).slice(0,6).forEach(([value,count])=>{
+    const button=element("button",value+" · "+format(count),suggestions);
+    button.type="button";
+    button.className="secondary";
+    button.onclick=()=>{
+      byId("find").value=value;
+      updateQuickReplace();
+      byId("download").disabled=byId("cleanLog").disabled=true;
+      clearCleanOutcome();
+      resetMining();
+      byId("replace").focus?.();
+    };
+  });
+  const from=byId("find").value, to=byId("replace").value;
+  const count=from==="" ? 0 : values.filter(value=>value===from).length;
+  byId("replaceFeedback").textContent=!from ? "Selecciona un valor de la lista o escribe uno tal como aparece en la columna."
+    : !count ? "No se encontró ese valor exacto en la columna."
+    : from===to ? "El valor original y el corregido son iguales."
+    : !to ? `Hay ${format(count)} coincidencias. Si dejas vacío el valor corregido y aplicas la limpieza, esas celdas quedarán vacías.`
+    : `Se cambiarán hasta ${format(count)} celdas de «${from}» a «${to}» al aplicar la limpieza.`;
+}
+
+byId("column").onchange=()=>{
+  byId("find").value=byId("replace").value="";
+  updateQuickReplace();
+};
+let scatterState, scatterSelected = -1;
+const canvasScatter=byId("profileScatter");
+
+function animatePanel(panel) {
+  if (!panel.animate || (typeof matchMedia==="function" && matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+  panel.getAnimations?.().forEach(animation=>animation.cancel());
+  panel.animate([{opacity:.58,transform:"translateY(5px)",filter:"blur(1px)"},{opacity:1,transform:"none",filter:"blur(0)"}],
+    {duration:210,easing:"cubic-bezier(.2,.8,.2,1)"});
+}
+
+function chartAxis(pairs,index) {
+  let min=Infinity,max=-Infinity;
+  for (const pair of pairs) { min=Math.min(min,pair[index]);max=Math.max(max,pair[index]); }
+  const divisor=Math.max(Math.abs(min),Math.abs(max),1);
+  const lo=min/divisor,hi=max/divisor;
+  return {min,max,at:fraction=>(lo+(hi-lo)*fraction)*divisor,
+    position:value=>max === min ? 0.5 : (value/divisor-lo)/(hi-lo)};
+}
+
+function groupScatter(pairs,x,y) {
+  const exact=new Map();
+  for (const [a,b] of pairs) {
+    const key=a+"|"+b;
+    if (!exact.has(key)) exact.set(key,{a,b,count:0});
+    exact.get(key).count++;
+  }
+  if (exact.size<=1600) return {marks:[...exact.values()],binned:false};
+  const bins=new Map(), size=30;
+  for (const [a,b] of pairs) {
+    const i=Math.min(size-1,Math.floor(x.position(a)*size));
+    const j=Math.min(size-1,Math.floor(y.position(b)*size));
+    const key=i+"|"+j;
+    if (!bins.has(key)) bins.set(key,{a:x.at((i+.5)/size),b:y.at((j+.5)/size),count:0,
+      xRange:[x.at(i/size),x.at((i+1)/size)],yRange:[y.at(j/size),y.at((j+1)/size)]});
+    bins.get(key).count++;
+  }
+  return {marks:[...bins.values()],binned:true};
+}
+
+function drawScatter(pairs,xLabel,yLabel) {
+  const x=chartAxis(pairs,0), y=chartAxis(pairs,1);
+  const {marks,binned}=groupScatter(pairs,x,y);
+  marks.sort((a,b)=>a.a-b.a||a.b-b.b);
+  scatterState={x,y,xLabel,yLabel,marks,binned,max:marks.reduce((n,mark)=>Math.max(n,mark.count),1)};
+  scatterSelected=-1;
+  byId("scatterTooltip").hidden=true;
+  byId("scatterReadout").textContent="";
+  byId("scatterTitle").textContent=yLabel+" según "+xLabel;
+  byId("scatterMode").textContent=binned ? "Vista por zonas. Cada círculo reúne los registros de su zona."
+    : "Los puntos con los mismos valores se muestran como un solo círculo.";
+  byId("pointCount").textContent=`${format(pairs.length)} registros en ${format(marks.length)} ${binned?"zonas":"posiciones"}.`;
+  byId("relationPlot").hidden=false;
+  canvasScatter.setAttribute("aria-label",`Gráfico de dispersión de ${xLabel} y ${yLabel}`);
+  const legend=byId("scatterLegend");
+  legend.replaceChildren();
+  for (const n of new Set([1,scatterState.max])) {
+    const item=element("span","",legend), dot=element("i","",item);
+    dot.style.width=dot.style.height=(n===1?7:15)+"px";
+    item.append(format(n)+(n===1?" registro":" registros"));
+  }
+  const target=byId("scatterTable");
+  target.replaceChildren();
+  const common=[...marks].sort((a,b)=>b.count-a.count).slice(0,12);
+  table(target,[xLabel,yLabel,"Registros"],common.map(mark=>[
+    binned ? mark.xRange.map(format).join(" – ") : mark.a,
+    binned ? mark.yRange.map(format).join(" – ") : mark.b,mark.count]));
+  paintScatter();
+  animatePanel(byId("relationPlot"));
+}
+
+function axisSteps(axis, density) {
+  if (axis.min===axis.max) return [axis.min];
+  const span=axis.max-axis.min;
+  if (Number.isInteger(axis.min)&&Number.isInteger(axis.max)&&span<=8) return Array.from({length:span+1},(_,i)=>axis.min+i);
+  return Array.from({length:density},(_,i)=>axis.at(i/(density-1)));
+}
+
+function paintScatter() {
+  const context=canvasScatter.getContext?.("2d");
+  if (!context || !scatterState || byId("relationPlot").hidden) return;
+  const width=canvasScatter.clientWidth||680, height=canvasScatter.clientHeight||360;
+  const pixelRatio=typeof devicePixelRatio==="number"?Math.min(devicePixelRatio,2):1;
+  canvasScatter.width=Math.round(width*pixelRatio);
+  canvasScatter.height=Math.round(height*pixelRatio);
+  context.setTransform(pixelRatio,0,0,pixelRatio,0,0);
+  const {x,y,xLabel,yLabel,marks,max}=scatterState;
+  const left=width<430?65:83,right=width-20,top=28,bottom=height-55;
+  context.clearRect(0,0,width,height);
+  context.font="12px system-ui";
+  context.lineWidth=1;
+  const xp=value=>left+9+x.position(value)*(right-left-18);
+  const yp=value=>bottom-9-y.position(value)*(bottom-top-18);
+  const grid=(a,b,c,d)=>{
+    context.strokeStyle="#294055";
+    context.beginPath();context.moveTo(a,b);context.lineTo(c,d);context.stroke();
+  };
+  context.fillStyle="#b6cbd8";
+  context.textAlign="center";
+  for (const value of axisSteps(x,width<450?4:6)) {
+    const a=xp(value);
+    grid(a,top,a,bottom);
+    context.fillText(format(value),a,bottom+18,Math.max(32,(right-left)/6));
+  }
+  context.textAlign="right";
+  for (const value of axisSteps(y,6)) {
+    const b=yp(value);
+    grid(left,b,right,b);
+    context.fillText(format(value),left-9,b+4,left-12);
+  }
+  context.strokeStyle="#607a8b";
+  context.strokeRect(left,top,right-left,bottom-top);
+  context.fillStyle="#eff9fa";
+  context.font="600 13px system-ui";
+  context.textAlign="left";
+  context.fillText(yLabel,left,16,right-left);
+  context.textAlign="center";
+  context.fillText(xLabel,(left+right)/2,height-9,right-left);
+  const draw=(mark,index)=>{
+    mark.screenX=xp(mark.a);mark.screenY=yp(mark.b);
+    mark.radius=3+9*Math.sqrt((mark.count-1)/Math.max(1,max-1));
+    const active=index===scatterSelected;
+    context.fillStyle=active?"#d1fff1":`rgba(118,237,200,${mark.count === 1 ? .43 : .60+.27*mark.count/max})`;
+    context.beginPath();
+    context.arc(mark.screenX,mark.screenY,mark.radius+(active?2:0),0,Math.PI*2);
+    context.fill();
+    if(active){context.strokeStyle="#ffffff";context.stroke();}
+  };
+  marks.forEach(draw);
+  if(scatterSelected>=0) draw(marks[scatterSelected],scatterSelected);
+}
+
+function selectMark(index) {
+  if (!scatterState || index===scatterSelected) return;
+  scatterSelected=index;
+  paintScatter();
+  const tooltip=byId("scatterTooltip");
+  tooltip.hidden=index<0;
+  if(index<0) return;
+  const {marks,xLabel,yLabel,binned}=scatterState, mark=marks[index];
+  const x=binned?mark.xRange.map(format).join("–"):format(mark.a);
+  const y=binned?mark.yRange.map(format).join("–"):format(mark.b);
+  const message=`${xLabel}: ${x} · ${yLabel}: ${y} · ${format(mark.count)} ${mark.count===1?"registro":"registros"}`;
+  tooltip.textContent=message;
+  tooltip.style.left=Math.max(4,Math.min(mark.screenX+12,canvasScatter.clientWidth-250))+"px";
+  tooltip.style.top=Math.max(2,mark.screenY-50)+"px";
+  byId("scatterReadout").textContent=message;
+}
+
+function pointerMark(event) {
+  if(!scatterState) return;
+  const rect=canvasScatter.getBoundingClientRect();
+  const x=event.clientX-rect.left,y=event.clientY-rect.top;
+  let nearest=-1, best=Infinity;
+  scatterState.marks.forEach((mark,i)=>{
+    const distance=(x-mark.screenX)**2+(y-mark.screenY)**2;
+    if(distance<best && distance<=(mark.radius+7)**2){best=distance;nearest=i;}
+  });
+  selectMark(nearest);
+}
+
+canvasScatter.onpointermove=canvasScatter.onpointerdown=pointerMark;
+canvasScatter.onpointerleave=()=>selectMark(-1);
+canvasScatter.onkeydown=event=>{
+  if(!scatterState||!["ArrowRight","ArrowLeft","ArrowUp","ArrowDown","Escape"].includes(event.key)) return;
+  event.preventDefault();
+  if(event.key==="Escape"){selectMark(-1);return;}
+  const delta=["ArrowRight","ArrowDown"].includes(event.key)?1:-1;
+  const size=scatterState.marks.length;
+  selectMark(scatterSelected<0 ? (delta>0?0:size-1):(scatterSelected+delta+size)%size);
+};
+if(typeof ResizeObserver==="function") new ResizeObserver(paintScatter).observe(canvasScatter);
 
 </script>
 </html>
