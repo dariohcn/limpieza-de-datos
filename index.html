@@ -2,7 +2,7 @@
 <html lang="es">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Limpieza de datos</title>
+<title>Minería de datos</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f4f6f0;color:#182c28;font:16px/1.55 system-ui,sans-serif}
@@ -28,10 +28,10 @@ dialog::backdrop{background:#102721aa}
 #importTable th{position:sticky;top:0}
 #importRange{margin:0 auto 0 0}button:disabled{opacity:.55;cursor:default}.secondary{background:white;color:#195f4c;border:1px solid #81948c}.secondary:hover{background:#eef3ed}
 </style>
-<header><h1>Limpieza de datos</h1><p>Revisa los cambios antes de descargar una copia limpia.</p></header>
+<header><h1>Minería de datos</h1><p>Prepara tu archivo, aplica una técnica y documenta la decisión.</p></header>
 <main>
 <section>
-<h2>Cargar archivo</h2>
+<h2>1. Importar y revisar</h2>
 <label for="file">CSV, TSV o JSON</label><input id="file" type="file" accept=".csv,.tsv,.txt,.json">
 <button id="example">Cargar ejemplo</button>
 <label for="separator">Separador del archivo</label>
@@ -56,7 +56,7 @@ dialog::backdrop{background:#102721aa}
 </div>
 </dialog>
 <section id="settings" hidden>
-<h2>Reglas de limpieza</h2>
+<h2>2. Limpiar los datos</h2>
 <fieldset><legend>Elige qué aplicar</legend>
 <label><input id="trim" type="checkbox" checked> Quitar espacios al inicio y al final</label>
 <label><input id="duplicates" type="checkbox" checked> Eliminar filas idénticas</label>
@@ -77,11 +77,54 @@ dialog::backdrop{background:#102721aa}
 <details open><summary>Primeras 10 filas después de la limpieza</summary><div id="preview"></div></details>
 <button id="download">Descargar CSV limpio</button>
 </section>
+<section id="prepare" hidden>
+<h2>3. Preparar el análisis</h2>
+<label for="goal">Pregunta que quieres responder</label>
+<input id="goal" type="text" size="55" placeholder="¿Qué servicios suelen realizarse juntos?">
+<div id="overview"></div>
+<label for="order">Separación de la muestra</label>
+<select id="order"><option value="random">Mezcla reproducible</option><option value="last">Reservar los últimos registros</option></select>
+<p class="muted">Para validar en un período posterior, ordena el archivo cronológicamente. En asociación se separan órdenes completas según su primera aparición.</p>
+<label for="splitGroup">Agrupar filas de una misma entidad en la partición (opcional)</label><select id="splitGroup"></select>
+</section>
+<section id="mining" hidden>
+<h2>4. Aplicar minería de datos</h2>
+<label for="mode">Técnica</label>
+<select id="mode">
+<optgroup label="4.1. Modelos supervisados">
+<option value="reg">4.1.1. Regresión · vecinos cercanos</option><option value="class">4.1.2. Clasificación · vecinos cercanos</option>
+</optgroup>
+<optgroup label="4.2. Técnicas no supervisadas">
+<option value="cluster">4.2.1. Agrupamiento · k-means</option><option value="rules">4.2.2. Reglas de asociación · pares frecuentes</option>
+</optgroup>
+</select>
+<div id="targetField"><label for="target">Variable objetivo</label><select id="target"></select></div>
+<fieldset id="featureField"><legend>Variables de entrada</legend><div id="features"></div>
+<p class="muted">Quita identificadores y variables que solo se conocen después del resultado. K-means usa variables numéricas.</p>
+</fieldset>
+<div id="ruleFields" hidden>
+<label for="transaction">Identificador de la orden o transacción</label><select id="transaction"></select>
+<label for="item">Columna de servicio o artículo</label><select id="item"></select>
+<label for="support">Soporte mínimo en entrenamiento (%)</label><input id="support" type="number" min="1" max="100" value="10">
+</div>
+<div id="priority" hidden><label for="rule">Prioridad</label><select id="rule"></select>
+<div id="cutoffField"><label for="cutoff">Umbral opcional</label><input id="cutoff" type="number" step="any"></div></div>
+<button id="runMining">Ejecutar análisis</button>
+<p id="miningError" role="status" class="error"></p>
+</section>
+<section id="evaluation" hidden><h2>5. Evaluar e interpretar</h2><div id="miningResults" aria-live="polite"></div></section>
+<section id="action" hidden>
+<h2>6. Decidir y dar seguimiento</h2>
+<label for="actionText">Decisión y evidencia que la respalda</label><textarea id="actionText" rows="3" style="width:100%"></textarea>
+<label for="follow">Indicador de seguimiento y fecha de revisión</label><textarea id="follow" rows="2" style="width:100%"></textarea>
+<button id="saveReport">Descargar informe</button>
+</section>
+
 </main>
 <script>
 "use strict";
 const byId = id => document.getElementById(id);
-const format = value => String(value ?? "");
+const format = value => typeof value === "number" ? numberFormat.format(value) : String(value ?? "");
 function parseDelimited(source, selected) {
   const header = source.match(/^(?:"(?:[^"]|"")*"|[^"\r\n])*/)?.[0] || "";
   const unquoted = header.replace(/"(?:[^"]|"")*"/g, "");
@@ -200,6 +243,7 @@ function refresh() {
     column:column === "" ? -1 : Number(column), find:byId("find").value, replace:byId("replace").value
   });
   cleaned = output;
+  prepareMining();
   byId("download").disabled = false;
   byId("result").hidden = false;
   byId("summary").textContent = original.rows.length + " filas de entrada · " + output.length + " filas en el resultado · " +
@@ -243,7 +287,7 @@ byId("example").onclick = () => {
   sequence++;
   byId("separator").value = "";
   byId("file").value = "";
-  loadedFile = {name:"ejemplo.csv",source:"Nombre,Ciudad,Monto\n Ana ,Quito,25\nAna,Quito,25\nLuis,Cuenca,N/A\n,,\nSara,Cuenca,60"};
+  loadedFile = {name:"mantenimiento.csv",source:sampleMaintenance()};
   load();
 };
 byId("file").onchange = async event => {
@@ -280,6 +324,7 @@ byId("importPreview").oncancel = event => { event.preventDefault(); cancelImport
 byId("confirmImport").onclick = () => {
   if (!pending) return;
   original = pending;
+  resetMining();
   pending = undefined;
   const filename = loadedFile.name;
   loadedFile = undefined;
@@ -294,7 +339,7 @@ byId("confirmImport").onclick = () => {
   byId("importPreview").close();
 };
 byId("apply").onclick = refresh;
-byId("settings").oninput = () => { byId("download").disabled = true; };
+byId("settings").oninput = () => { byId("download").disabled = true; resetMining(); };
 function csv(headers,rows) {
   return [headers,...rows].map(row => row.map(value => {
     const safe = /^[\s]*[=+@-]/.test(value) && !/^[+-]\d+(?:[.,]\d+)?(?:e[+-]?\d+)?$/i.test(value) ? "'" + value : value;
@@ -307,6 +352,389 @@ byId("download").onclick = () => {
   link.href = url; link.download = "datos-limpios.csv"; link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
+const numberFormat = new Intl.NumberFormat("es", {maximumFractionDigits: 3});
+
+const missing = value => value === "";
+const numeric = value => /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:e[+-]?\d+)?$/i.test(value) &&
+  Number.isFinite(Number(value.replace(",", ".")));
+const asNumber = value => Number(value.replace(",", "."));
+const average = values => values.reduce((total, value) => total + value, 0) / values.length;
+const quantile = (sorted, fraction) => {
+  const index = fraction * (sorted.length - 1);
+  return sorted[Math.floor(index)] * (1 - index % 1) + sorted[Math.ceil(index)] * (index % 1);
+};
+const sortedNumbers = values => values.map(asNumber).sort((a, b) => a - b);
+const frequencies = values => {
+  const counts = new Map();
+  for (const value of values) counts.set(value, (counts.get(value) || 0) + 1);
+  return [...counts].sort((a,b) => b[1] - a[1]);
+};
+function updateMode() {
+  const mode = byId("mode").value;
+  const target = byId("target");
+  const previous = target.value;
+  byId("targetField").hidden = mode === "cluster" || mode === "rules";
+  byId("priority").hidden = mode === "cluster";
+  byId("cutoffField").hidden = mode !== "reg";
+  target.replaceChildren();
+  if (mode === "reg" || mode === "class") {
+    element("option","Elige una columna",target).value = "";
+    for (const c of data.columns.filter(c => c.counts.length > 1 && (mode === "reg" ? c.numbers : c.counts.length <= 25))) {
+      element("option",c.name,target).value = c.index;
+    }
+    if ([...target.options].some(option => option.value === previous)) target.value = previous;
+  }
+  const rule = byId("rule");
+  const previousRule = rule.value;
+  rule.replaceChildren();
+  if (mode === "reg") {
+    element("option","Priorizar predicciones altas",rule).value = "high";
+    element("option","Priorizar predicciones bajas",rule).value = "low";
+  } else if (mode === "class" && target.value !== "") {
+    element("option","Elige la clase que quieres detectar",rule).value = "";
+    data.columns[Number(target.value)].counts.forEach(([value]) => element("option",value,rule).value = value);
+  }
+  if ([...rule.options].some(option => option.value === previousRule)) rule.value = previousRule;
+  for (const box of byId("features").querySelectorAll("input")) box.disabled = (mode === "reg" || mode === "class") && box.value === target.value;
+  clearEvaluation();
+}
+
+function shuffled(rows) {
+  const copy = [...rows];
+  let state = 12345;
+  for (let index = copy.length - 1; index > 0; index--) {
+    state = (Math.imul(1664525,state) + 1013904223) >>> 0;
+    const swap = state % (index + 1);
+    [copy[index],copy[swap]] = [copy[swap],copy[index]];
+  }
+  return copy;
+}
+
+function fitFeatures(rows, indices) {
+  return indices.flatMap(index => {
+    const values = rows.map(row => row[index]).filter(value => !missing(value));
+    const counts = frequencies(values);
+    if (counts.length < 2) return [];
+    if (values.every(numeric)) {
+      const sorted = sortedNumbers(values), median = quantile(sorted,.5);
+      const scale = Math.max(Math.abs(sorted.at(-1)), Math.abs(sorted[0]), Number.MIN_VALUE);
+      const scaled = sorted.map(value => value / scale);
+      const mean = average(scaled), deviation = Math.sqrt(average(scaled.map(value => (value - mean) ** 2)));
+      return [{index, number:true, median, encode: value => deviation ?
+        Math.max(-1000000,Math.min(1000000,((numeric(value) ? asNumber(value) : median) / scale - mean) / deviation)) : 0}];
+    }
+    const categories = new Map(counts.slice(0,15).map(([value],i) => [value,i]));
+    return [{index, number:false, encode: value => categories.get(value) ?? -1}];
+  });
+}
+const encode = (rows, features) => rows.map(row => features.map(feature => feature.encode(row[feature.index])));
+function distance(a,b,features) {
+  return features.reduce((total,feature,i) => total + (feature.number ? (a[i] - b[i]) ** 2 : Number(a[i] !== b[i])),0);
+}
+function closest(point, centers, features) {
+  let best = 0;
+  for (let i = 1; i < centers.length; i++) {
+    if (distance(point,centers[i],features) < distance(point,centers[best],features)) best = i;
+  }
+  return best;
+}
+
+function cluster(parent, indices) {
+  if (data.rows.length < 6) throw new Error("Se necesitan al menos 6 filas únicas para buscar grupos.");
+  const partition = splitRows(data.rows);
+  const rows = partition.train.slice(0,5000);
+  if (rows.length < 3 || !partition.test.length) throw new Error("La partición requiere filas en entrenamiento y prueba.");
+  const features = fitFeatures(rows,indices).filter(feature => feature.number);
+  if (!features.length) throw new Error("Selecciona al menos una columna numérica con variación.");
+  const points = encode(rows,features);
+  const centers = [points[0]];
+  while (centers.length < 3) {
+    let farthest, maxDistance = 0;
+    for (const point of points) {
+      const nearest = distance(point,centers[closest(point,centers,features)],features);
+      if (nearest > maxDistance) { maxDistance = nearest; farthest = point; }
+    }
+    if (!farthest) break;
+    centers.push(farthest);
+  }
+  if (centers.length < 2) throw new Error("Las columnas seleccionadas no permiten separar los registros.");
+  for (let iteration = 0; iteration < 25; iteration++) {
+    const groups = centers.map(() => []);
+    points.forEach(point => groups[closest(point,centers,features)].push(point));
+    groups.forEach((group,i) => {
+      if (group.length) centers[i] = features.map((_,column) => average(group.map(point => point[column])));
+    });
+  }
+  const groups = centers.map(() => []);
+  points.forEach((point,i) => groups[closest(point,centers,features)].push(rows[i]));
+  element("h3","Perfiles encontrados",parent);
+  element("p",`K-means exploró ${format(rows.length)} filas con columnas numéricas estandarizadas. La tabla muestra medianas de valores observados.`,parent);
+  table(parent,["Grupo","Filas",...features.map(feature => data.headers[feature.index])],groups.flatMap((group,i) =>
+    group.length ? [[i+1,group.length,...features.map(f => {
+      const values = sortedNumbers(group.map(row => row[f.index]).filter(numeric));
+      return values.length ? quantile(values,.5) : "—";
+    })]] : []));
+  const holdout = partition.test.slice(0,2500);
+  const assigned = centers.map(() => 0);
+  encode(holdout,features).forEach(point => assigned[closest(point,centers,features)]++);
+  table(parent,["Grupo","Filas de entrenamiento","Filas reservadas asignadas"],groups.map((group,i)=>[i+1,group.length,assigned[i]]));
+  element("p","Antes de usar los grupos para tomar una decisión, revisa si tienen sentido en tu contexto y si reaparecen en otros datos.",parent);
+}
+
+function supervise(parent, indices, mode) {
+  const selected = byId("target").value;
+  if (selected === "") throw new Error("Elige la columna objetivo.");
+  const target = Number(selected);
+  const rows = data.rows.filter(row => !missing(row[target]));
+  if (rows.length < 20) throw new Error("Se necesitan al menos 20 filas únicas con respuesta conocida.");
+  const partition = splitRows(rows);
+  const train = partition.train.slice(-2000);
+  const holdout = partition.test.slice(0,500);
+  if (train.length < 5 || !holdout.length) throw new Error("La partición requiere al menos cinco filas de entrenamiento y una fila de prueba.");
+  const features = fitFeatures(train,indices);
+  if (!features.length) throw new Error("Selecciona columnas de entrada con variación en entrenamiento.");
+  const trainingPoints = encode(train,features);
+  const labels = train.map(row => row[target]);
+  if (new Set(labels).size < 2) throw new Error("La respuesta es constante en el conjunto de entrenamiento.");
+  const baseline = mode === "reg" ? quantile(sortedNumbers(labels),.5) : frequencies(labels)[0][0];
+  const actual = holdout.map(row => mode === "reg" ? asNumber(row[target]) : row[target]);
+  const k = Math.min(5,train.length);
+  function estimate(point) {
+    const nearest = trainingPoints.map((other,i) => [distance(point,other,features),i]).sort((a,b) => a[0]-b[0]).slice(0,k);
+    const values = nearest.map(([,i]) => labels[i]);
+    return mode === "reg" ? {value:average(values.map(asNumber))} : {value:frequencies(values)[0][0],votes:values};
+  }
+  const predictions = encode(holdout,features).map(point => estimate(point).value);
+  const score = guesses => mode === "reg" ? average(guesses.map((guess,i) => Math.abs(guess-actual[i]))) :
+    100 * average(guesses.map((guess,i) => Number(guess === actual[i])));
+  const baseScore = score(actual.map(() => baseline)), modelScore = score(predictions);
+  const improves = mode === "reg" ? modelScore < baseScore : modelScore > baseScore;
+  element("h3","Resultado en filas reservadas",parent);
+  element("p",`Objetivo: ${data.headers[target]}. Entrenamiento: ${train.length} filas. Prueba: ${holdout.length} filas. Filas sin respuesta excluidas: ${data.rows.length-rows.length}.`,parent);
+  table(parent,["Método",mode === "reg" ? "Error absoluto medio" : "Acierto (%)"],[
+    [mode === "reg" ? "Referencia · mediana" : "Referencia · clase más frecuente",baseScore],["Modelo · 5 vecinos cercanos",modelScore]]);
+  element("p", improves ? "El modelo mejoró la referencia en esta prueba. Revisa los errores y su costo antes de usarlo." :
+    "La referencia igualó o superó al modelo en esta prueba. Usa este resultado para decidir si necesitas datos adicionales o una técnica diferente.",parent);
+  if (mode === "class") {
+    const classes = frequencies(actual);
+    table(parent,["Clase real","Filas de prueba","Aciertos de la clase"],classes.map(([value,count]) =>
+      [value,count,actual.filter((label,i) => label === value && predictions[i] === label).length]));
+  }
+  const rule = byId("rule").value;
+  if (mode === "class" && !rule) {
+    element("p","Selecciona la clase que quieres detectar y vuelve a ejecutar para obtener la lista de prioridades.",parent);
+    return;
+  }
+  const pending = data.rows.filter(row => missing(row[target]));
+  const candidates = pending.length ? pending : holdout;
+  const sample = candidates.slice(0,500);
+  const rowNumbers = new Map(data.rows.map((row,i) => [row,i+1]));
+  const cutoff = byId("cutoff").value;
+  const ranked = encode(sample,features).map((point,i) => {
+    const prediction = estimate(point);
+    const score = mode === "reg" ? prediction.value : prediction.votes.filter(vote => vote === rule).length;
+    return {row:sample[i],prediction:prediction.value,score};
+  }).filter(({score}) => mode === "class" ? score > 0 :
+    cutoff === "" || (rule === "low" ? score <= Number(cutoff) : score >= Number(cutoff)))
+    .sort((a,b) => mode === "reg" && rule === "low" ? a.score-b.score : b.score-a.score);
+  element("h3","Registros priorizados",parent);
+  element("p", pending.length ? `Se analizaron ${sample.length} de ${pending.length} filas sin respuesta conocida.` :
+    "Simulación sobre las filas reservadas. Agrega registros con el objetivo vacío para obtener predicciones sobre esos casos.",parent);
+  element("p", `${ranked.length} registros cumplen el criterio. Se muestran hasta 25. El número de fila se refiere a los datos limpios.`,parent);
+  if (ranked.length) {
+    const context = features.slice(0,4);
+    table(parent,["Fila","Predicción",...(mode === "class" ? [`Votos para ${rule}`] : []),...context.map(f => data.headers[f.index])],
+      ranked.slice(0,25).map(({row,prediction,score}) => [rowNumbers.get(row),prediction,
+        ...(mode === "class" ? [`${score} de ${k}`] : []),...context.map(f => row[f.index])]));
+  }
+}
+
+let data, executedQuestion, executedTechnique;
+
+function clearEvaluation() {
+  byId("evaluation").hidden = byId("action").hidden = true;
+  byId("miningResults").replaceChildren();
+}
+
+function resetMining() {
+  byId("prepare").hidden = byId("mining").hidden = true;
+  clearEvaluation();
+}
+
+function fillColumnSelect(id) {
+  const select = byId(id);
+  const previous = select.value;
+  select.replaceChildren();
+  element("option","Elige una columna",select).value = "";
+  data.columns.forEach(column => element("option",column.name,select).value = column.index);
+  if ([...select.options].some(option => option.value === previous)) select.value = previous;
+}
+
+function prepareMining() {
+  if (!cleaned.length) { resetMining(); return; }
+  const headers = original.headers;
+  data = {headers, rows:cleaned, columns:headers.map((name,index) => {
+    const values = cleaned.map(row => row[index]).filter(value => !missing(value));
+    return {name,index,counts:frequencies(values),numbers:values.length > 0 && values.every(numeric),
+      blanks:cleaned.length - values.length};
+  })};
+  const overview = byId("overview");
+  overview.replaceChildren();
+  table(overview,["Variable","Tipo inferido","Valores vacíos","Distintos"],data.columns.map(column =>
+    [column.name,column.numbers ? "Numérico" : "Texto o categoría",column.blanks,column.counts.length]));
+  const features = byId("features");
+  features.replaceChildren();
+  data.columns.filter(column => column.counts.length > 1).forEach(column => {
+    const label = element("label","",features);
+    const checkbox = element("input","",label);
+    checkbox.type = "checkbox";
+    checkbox.value = column.index;
+    checkbox.checked = column.numbers && !/^(id|.*[_ ]id|c[oó]digo|orden)$/i.test(column.name);
+    label.append(" " + column.name);
+  });
+  fillColumnSelect("transaction");
+  fillColumnSelect("item");
+  fillColumnSelect("splitGroup");
+  if (headers[0] === "Orden" && byId("splitGroup").value === "") byId("splitGroup").value = "0";
+  byId("prepare").hidden = byId("mining").hidden = false;
+  configureTechnique();
+}
+
+function configureTechnique() {
+  const rules = byId("mode").value === "rules";
+  byId("featureField").hidden = rules;
+  byId("ruleFields").hidden = !rules;
+  updateMode();
+}
+
+function splitRows(rows) {
+  const column = byId("splitGroup").value;
+  const grouped = new Map();
+  rows.forEach((row,i) => {
+    const value = column === "" ? "" : row[Number(column)].trim();
+    const key = value ? "group:"+value : "row:"+i;
+    if (!grouped.has(key)) grouped.set(key,[]);
+    grouped.get(key).push(row);
+  });
+  const groups = [...grouped.values()];
+  const ordered = byId("order").value === "last" ? groups : shuffled(groups);
+  const cut = Math.floor(ordered.length*.8);
+  return {train:ordered.slice(0,cut).flat(),test:ordered.slice(cut).flat()};
+}
+
+function sampleMaintenance() {
+  const rows = ["Orden,Servicio,Kilometraje,Edad,Costo,Supera presupuesto"];
+  for (let i=1;i<=100;i++) {
+    const mileage = 5000 + i * 950, age = 1 + Math.floor(i/15);
+    const items = i%5 === 0 ? ["Frenos","Aceite","Filtro"] : i%3 === 0 ? ["Neumáticos","Alineación"] : ["Aceite","Filtro"];
+    items.forEach((item,j) => {
+      const cost = 35 + age*8 + i*2 + j*10;
+      rows.push([i,item,mileage,age,cost,cost>=160 ? "Sí" : "No"].join(","));
+    });
+  }
+  rows.push(rows[1]);
+  return rows.join("\n");
+}
+
+function transactions(rows, orderColumn, itemColumn) {
+  const map = new Map();
+  for (const row of rows) {
+    const order = row[orderColumn].trim(), item = row[itemColumn].trim();
+    if (!order || !item) continue;
+    if (!map.has(order)) map.set(order,new Set());
+    map.get(order).add(item);
+  }
+  return [...map.values()];
+}
+
+function pairStats(baskets, maxItems, allowed, minCount = 1) {
+  const singles = new Map(), pairs = new Map();
+  for (const basket of baskets) {
+    if (basket.size > maxItems) throw new Error("Hay una transacción con más de 100 artículos distintos.");
+    for (const item of basket) singles.set(item,(singles.get(item)||0)+1);
+  }
+  let operations = 0;
+  for (const basket of baskets) {
+    const items = [...basket].filter(item => allowed ? allowed.has(item) : singles.get(item) >= minCount).sort();
+    operations += items.length * (items.length - 1) / 2;
+    if (operations > 500000) throw new Error("Demasiadas combinaciones. Sube el soporte mínimo o usa un subconjunto.");
+    for (let i=0;i<items.length;i++) {
+      for (let j=i+1;j<items.length;j++) {
+        const key = JSON.stringify([items[i],items[j]]);
+        pairs.set(key,(pairs.get(key)||0)+1);
+      }
+    }
+  }
+  return {singles,pairs};
+}
+
+function ruleMetrics(stats,total,left,right,both) {
+  const antecedent = stats.singles.get(left)||0, consequent = stats.singles.get(right)||0;
+  const confidence = antecedent ? both/antecedent : null;
+  return [100*both/total,confidence === null ? "—" : 100*confidence,
+    confidence === null || !consequent ? "—" : confidence/(consequent/total)];
+}
+
+function mineRules(parent) {
+  const order = byId("transaction").value, item = byId("item").value;
+  if (order === "" || item === "" || order === item) throw new Error("Elige dos columnas distintas para orden y artículo.");
+  const support = Number(byId("support").value);
+  if (!(support >= 1 && support <= 100)) throw new Error("El soporte mínimo debe estar entre 1% y 100%.");
+  let baskets = transactions(data.rows,Number(order),Number(item));
+  if (baskets.length < 10) throw new Error("Se necesitan al menos 10 transacciones válidas.");
+  if (byId("order").value === "random") baskets = shuffled(baskets);
+  const cut = Math.floor(baskets.length*.8);
+  const train = baskets.slice(0,cut), test = baskets.slice(cut);
+  const limit = Math.ceil(support*train.length/100);
+  const fitted = pairStats(train,100,undefined,limit);
+  const rules = [...fitted.pairs].filter(([,count]) => count >= limit).flatMap(([key,count]) => {
+    const [a,b] = JSON.parse(key);
+    return [[a,b],[b,a]].map(([left,right]) => ({key,left,right,metrics:ruleMetrics(fitted,train.length,left,right,count)}));
+  }).sort((a,b) => b.metrics[2]-a.metrics[2] || b.metrics[0]-a.metrics[0]).slice(0,25);
+  element("p",train.length+" órdenes para descubrir reglas · "+test.length+" órdenes reservadas para comprobarlas.",parent);
+  if (!rules.length) { element("p","Ningún par alcanzó el soporte mínimo.",parent); return; }
+  const allowed = new Set(rules.flatMap(rule => [rule.left,rule.right]));
+  const held = pairStats(test,100,allowed);
+  table(parent,["Antecedente","Consecuente","Soporte entren. (%)","Confianza entren. (%)","Lift entren.","Soporte prueba (%)","Confianza prueba (%)","Lift prueba"],
+    rules.map(rule => [rule.left,rule.right,...rule.metrics,
+      ...ruleMetrics(held,test.length,rule.left,rule.right,held.pairs.get(rule.key)||0)]));
+  element("p","Se muestran hasta 25 reglas de un artículo a otro. Un soporte bajo en prueba indica que el patrón apareció poco en ese conjunto.",parent);
+}
+
+byId("mode").onchange = configureTechnique;
+byId("target").onchange = updateMode;
+byId("prepare").oninput = byId("mining").oninput = clearEvaluation;
+byId("runMining").onclick = () => {
+  clearEvaluation();
+  const error = byId("miningError");
+  error.textContent = "";
+  try {
+    const mode = byId("mode").value;
+    const output = byId("miningResults");
+    if (mode === "rules") mineRules(output);
+    else {
+      const inputs = [...byId("features").querySelectorAll("input:checked:not(:disabled)")].map(box => Number(box.value));
+      if (inputs.length < 1 || inputs.length > 40) throw new Error("Selecciona de 1 a 40 variables de entrada.");
+      if (mode === "cluster") cluster(output,inputs);
+      else supervise(output,inputs,mode);
+    }
+    executedQuestion = byId("goal").value.trim();
+    executedTechnique = byId("mode").selectedOptions[0].textContent;
+    byId("evaluation").hidden = byId("action").hidden = false;
+  } catch (exception) { error.textContent = exception.message; }
+};
+
+byId("saveReport").onclick = () => {
+  const evidence = byId("miningResults").innerText;
+  const report = ["Informe de minería de datos","Pregunta: "+(executedQuestion||"Sin registrar"),
+    "Técnica: "+executedTechnique,"Filas limpias: "+cleaned.length,"Evaluación:\n"+evidence,
+    "Decisión: "+byId("actionText").value,"Seguimiento: "+byId("follow").value].join("\n\n");
+  const url = URL.createObjectURL(new Blob([report],{type:"text/plain;charset=utf-8"}));
+  const link = document.createElement("a");
+  link.href = url; link.download = "informe-mineria.txt"; link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+
 </script>
 </html>
 
