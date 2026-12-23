@@ -57,6 +57,8 @@ dialog::backdrop{background:#102721aa}
 </dialog>
 <section id="settings" hidden>
 <h2>2. Limpiar los datos</h2>
+<p id="qualityVerdict" role="status" style="border-left:4px solid currentColor;padding:.65rem .85rem;background:#f4f6f0;font-weight:650"></p>
+<a href="#qualityHeading">Ver los datos con problemas</a>
 <fieldset><legend>Elige qué aplicar</legend>
 <label><input id="trim" type="checkbox" checked> Quitar espacios al inicio y al final</label>
 <label><input id="duplicates" type="checkbox" checked> Eliminar filas idénticas</label>
@@ -69,7 +71,7 @@ dialog::backdrop{background:#102721aa}
 <label for="find">Valor a buscar</label><input id="find" type="text">
 <label for="replace">Valor nuevo</label><input id="replace" type="text">
 </fieldset>
-<h3>Diagnóstico y filas con problemas</h3>
+<h3 id="qualityHeading">Diagnóstico y filas con problemas</h3>
 <p class="muted">Los atípicos se señalan con la regla de 1,5 veces el rango intercuartílico. Los valores detectados quedan disponibles para revisión.</p>
 <button id="scanQuality" type="button">Actualizar diagnóstico</button>
 <label for="qualityKind">Problema que quieres revisar</label>
@@ -817,7 +819,14 @@ function scanIssues(rows, rules) {
 
 function showQuality() {
   qualityReport = scanIssues(original.rows,{trim:byId("trim").checked,markers:markerSet(byId("markers").value)});
-  byId("qualitySummary").textContent = Object.entries(issueNames).map(([key,label]) => qualityReport[key].count + " " + label).join(" · ");
+  const counts = Object.entries(issueNames).map(([key,label]) => ({count:qualityReport[key].count,label}));
+  const describe = ({count,label}) => count + " " + label;
+  const detected = counts.filter(issue => issue.count > 0);
+  const verdict = byId("qualityVerdict");
+  verdict.className = detected.length ? "error" : "muted";
+  verdict.textContent = detected.length ? "Esta base tiene problemas para revisar. " + detected.map(describe).join(" · ") + "." :
+    "No se detectaron problemas con las comprobaciones aplicadas.";
+  byId("qualitySummary").textContent = counts.map(describe).join(" · ");
   qualityPage = 0;
   showIssuesPage();
 }
