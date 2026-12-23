@@ -50,6 +50,38 @@ dialog::backdrop{background:#102721aa}
 .workflow-links a{color:#195f4c;background:#fff;border:1px solid #aabeb2;padding:.3rem .65rem;border-radius:8px}
 .workflow-links a:hover{background:#deede5}
 .workflow-links a[hidden]{display:none}
+#understand h3,#understand h4{margin:.2rem 0 .6rem}
+.profile-heading{border-bottom:1px solid #d5ded5;padding-bottom:.7rem;margin-bottom:1rem}
+.profile-heading p{margin:0}
+.profile-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;margin-bottom:1rem}
+.profile-kpi{border:1px solid #cedbd1;border-radius:10px;background:#f2f7f3;padding:.6rem .75rem}
+.profile-kpi strong{display:block;font-size:clamp(1.05rem,2.5vw,1.6rem)}
+.profile-kpi span{color:#476259;font-size:.85rem}
+.profile-workbench{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:.85rem;margin-bottom:1rem}
+.profile-pane{min-width:0;border:1px solid #d5ded5;border-radius:12px;padding:.8rem}
+.profile-controls,.profile-pager{display:flex;gap:.5rem;flex-wrap:wrap}
+.profile-controls>div:first-child{flex:1 1 8rem}
+.profile-controls label{font-size:.82rem;margin:0 0 .15rem}
+.profile-controls input,.profile-controls select{width:100%;padding:.38rem .45rem;border:1px solid #81948c;border-radius:6px}
+#profileCount,#profilePager{font-size:.83rem;margin:.5rem 0}
+.profile-catalog .scroll{overflow:auto;max-height:24rem}
+.profile-catalog table{min-width:24rem}
+.profile-catalog th,.profile-catalog td{padding:.38rem .5rem;word-break:normal;overflow-wrap:normal;white-space:nowrap}
+.profile-catalog th{position:sticky;top:0;z-index:1}
+.profile-catalog th:nth-child(n+3),.profile-catalog td:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}
+.profile-catalog tr.active td{background:#e4f0e8}
+.profile-catalog button{color:#195f4c;background:none;text-align:left;margin:0;padding:.15rem 0;white-space:nowrap;text-decoration:underline}
+.profile-catalog button:hover{background:none;color:#123f34}
+.profile-type{display:inline-block;padding:.16rem .35rem;border-radius:4px;background:#edf3ed;color:#37554b;font-size:.78rem}
+.profile-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(6rem,1fr));gap:.38rem;padding:0;margin:.55rem 0 1rem}
+.profile-stats div{background:#f4f7f3;border-radius:6px;padding:.35rem .5rem}
+.profile-stats dt{font-size:.78rem;color:#476259}
+.profile-stats dd{margin:0;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.profile-detail-note{font-size:.84rem;color:#476259}
+.profile-relation{margin:1rem 0;padding:.7rem;border:1px solid #d5ded5;border-radius:10px}
+#profileScatter{width:100%;height:auto;display:block}
+@media(max-width:760px){.profile-workbench{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:470px){.profile-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style><header><h1>Minería de datos</h1><p>Prepara tu archivo, aplica una técnica y documenta la decisión.</p></header>
 <main><nav aria-label="Etapas disponibles" class="workflow-links"><a href="#file">1. Importar</a><a id="jumpClean" href="#cleanStep" hidden>2. Limpiar</a><a id="jumpPrepare" href="#prepare" hidden>3. Preparar</a><a id="jumpMine" href="#mining" hidden>4. Minería</a><a id="jumpEvaluate" href="#evaluation" hidden>5. Evaluar</a><a id="jumpDecide" href="#action" hidden>6. Decidir</a></nav>
 <section>
@@ -88,15 +120,32 @@ dialog::backdrop{background:#102721aa}
 </div>
 </dialog>
 <section id="understand" aria-label="Exploración y definición del problema" hidden>
-<h3>1.2. Explorar la base</h3>
-<p class="muted">El perfil usa los datos importados. Puedes revisar las filas señaladas antes de aplicar correcciones.</p>
-<div id="initialProfile"></div>
-<details>
-<summary>Examinar la relación entre dos columnas numéricas</summary>
+<div class="profile-heading"><h3>1.2. Explorar la base</h3><p class="muted">Datos importados, antes de limpiar.</p></div>
+<div id="profileKpis" class="profile-kpis"></div>
+<div class="profile-workbench">
+<div class="profile-pane">
+<h4>Variables</h4>
+<div class="profile-controls">
+<div><label for="profileSearch">Buscar variable</label><input id="profileSearch" type="search" placeholder="Nombre de la columna"></div>
+<div><label for="profileFilter">Tipo</label><select id="profileFilter"><option value="">Todos</option><option value="number">Numéricas</option><option value="category">Categóricas</option><option value="empty">Vacías</option><option value="missing">Con faltantes</option></select></div>
+</div>
+<p id="profileCount" class="muted" role="status"></p>
+<div id="initialProfile" class="profile-catalog"></div>
+<p id="profilePager" class="muted"></p>
+<div class="profile-pager"><button id="profilePrev" type="button" class="secondary">Anterior</button><button id="profileNext" type="button" class="secondary">Siguiente</button></div>
+</div>
+<div class="profile-pane" id="profileDetail" aria-label="Detalle de la variable seleccionada"></div>
+</div>
+<details class="profile-relation">
+<summary>Relación entre dos variables numéricas</summary>
 <label for="relationX">Primera columna</label><select id="relationX"></select>
 <label for="relationY">Segunda columna</label><select id="relationY"></select>
 <button id="compareColumns" type="button">Calcular correlación</button>
 <p id="relationResult" role="status"></p>
+<div id="relationPlot" hidden>
+<canvas id="profileScatter" width="680" height="300" role="img" aria-label="Gráfico de dispersión de las variables seleccionadas"></canvas>
+<p id="pointCount" class="muted"></p>
+</div>
 </details>
 <h4 id="qualityHeading">Diagnóstico y filas con problemas</h4>
 <p id="qualityVerdict" role="status" style="border-left:4px solid currentColor;padding:.65rem .85rem;background:#f4f6f0;font-weight:650"></p>
@@ -1094,39 +1143,132 @@ byId("qualityKind").onchange = () => { qualityPage = 0; showIssuesPage(); };
 byId("qualityPrev").onclick = () => { qualityPage--; showIssuesPage(); };
 byId("qualityNext").onclick = () => { qualityPage++; showIssuesPage(); };
 byId("fillMethod").onchange = () => { byId("fillConstantField").hidden = byId("fillMethod").value !== "constant"; };
+let variableProfile = [], activeProfileIndex = 0, profilePage = 0;
+const profilePageSize = 12;
+
 function showUnderstanding() {
-  const profile = byId("initialProfile");
-  profile.replaceChildren();
-  const numericColumns = [];
   const markers = markerSet(byId("markers").value);
-  const summary = original.headers.map((name,index) => {
+  variableProfile = original.headers.map((name,index) => {
     const values = original.rows.map(row => row[index].trim())
       .filter(value => value && !markers.has(value.toLowerCase()));
-    const frequenciesHere = frequencies(values);
-    const common = frequenciesHere.slice(0,3).map(([value,count]) => value+" ("+count+")").join(" · ");
+    const counts = frequencies(values);
     const numbers = values.length && values.every(numeric) ? sortedNumbers(values) : null;
-    if (numbers) numericColumns.push({name,index});
-    const distribution = numbers ? [numbers[0],quantile(numbers,.25),quantile(numbers,.5),quantile(numbers,.75),numbers.at(-1)]
-      .map(format).join(" / ") : "—";
-    return [name,numbers ? "Numérico" : values.length ? "Texto o categoría" : "Vacía",original.rows.length-values.length,
-      frequenciesHere.length,distribution,common||"—"];
+    return {name,index,counts,numbers,missing:original.rows.length-values.length,
+      type:numbers ? "number" : values.length ? "category" : "empty"};
   });
-  table(profile,["Columna","Tipo inferido","Faltantes","Distintos","Mín. / Q1 / mediana / Q3 / máx.","Más frecuentes"],summary);
+  activeProfileIndex = variableProfile.find(column=>column.numbers)?.index ?? 0;
+  profilePage = 0;
+  byId("profileSearch").value = "";
+  byId("profileFilter").value = "";
+  const kpis = byId("profileKpis");
+  kpis.replaceChildren();
+  const missing = variableProfile.reduce((total,column)=>total+column.missing,0);
+  for (const [value,label] of [[original.rows.length,"Filas importadas"],[variableProfile.length,"Variables"],
+    [variableProfile.filter(column=>column.numbers).length,"Numéricas"],[missing,"Celdas faltantes"]]) {
+    const card = element("div","",kpis);
+    card.className = "profile-kpi";
+    element("strong",value,card);
+    element("span",label,card);
+  }
+  renderProfileCatalog();
+  renderVariableProfile(variableProfile[activeProfileIndex]);
   for (const id of ["relationX","relationY"]) {
     const select = byId(id);
     const previous = select.value;
     select.replaceChildren();
     element("option","Elige una columna",select).value = "";
-    numericColumns.forEach(column => element("option",column.name,select).value = column.index);
+    variableProfile.filter(column=>column.numbers).forEach(column => element("option",column.name,select).value = column.index);
     if ([...select.options].some(option => option.value === previous)) select.value = previous;
   }
   byId("relationResult").textContent = "";
+  byId("relationPlot").hidden = true;
   byId("understand").hidden = false;
 }
+
+function renderProfileCatalog() {
+  const search = byId("profileSearch").value.trim().toLocaleLowerCase("es");
+  const filter = byId("profileFilter").value;
+  const columns = variableProfile.filter(column=>column.name.toLocaleLowerCase("es").includes(search) &&
+    (!filter || (filter==="missing" ? column.missing>0 : column.type===filter)));
+  const start = profilePage*profilePageSize, end = Math.min(start+profilePageSize,columns.length);
+  byId("profileCount").textContent = format(columns.length)+" de "+format(variableProfile.length)+" variables";
+  const target = byId("initialProfile");
+  target.replaceChildren();
+  byId("profilePager").textContent = columns.length>profilePageSize ? (start+1)+"–"+end+" de "+columns.length : "";
+  byId("profilePrev").disabled = start===0;
+  byId("profileNext").disabled = end===columns.length;
+  if (!columns.length) { element("p","No hay variables que coincidan con el filtro.",target); return; }
+  const frame = element("div","",target);
+  frame.className = "scroll";
+  const grid = element("table","",frame);
+  const heading = grid.createTHead().insertRow();
+  ["Variable","Tipo inferido","Faltantes","Distintos"].forEach(text=>element("th",text,heading).scope="col");
+  const body = grid.createTBody();
+  for (const column of columns.slice(start,end)) {
+    const row = body.insertRow();
+    if (column.index===activeProfileIndex) row.className="active";
+    const button = element("button",column.name,element("td","",row));
+    button.type = "button";
+    button.setAttribute("aria-pressed",String(column.index===activeProfileIndex));
+    button.onclick = () => {
+      activeProfileIndex = column.index;
+      renderProfileCatalog();
+      renderVariableProfile(column);
+      byId("profileDetail").scrollIntoView?.({block:"nearest"});
+    };
+    const type = column.type==="number" ? "Numérica" : column.type==="category" ? "Categórica" : "Vacía";
+    element("span",type,element("td","",row)).className = "profile-type";
+    element("td",column.missing,row);
+    element("td",column.counts.length,row);
+  }
+}
+
+function profileHistogram(numbers) {
+  const min = numbers[0], max = numbers.at(-1);
+  if (min===max) return [{label:format(min),count:numbers.length}];
+  const scale = Math.max(Math.abs(min),Math.abs(max),1);
+  const low = min/scale, high = max/scale, width = (high-low)/9;
+  const counts = Array(9).fill(0);
+  for (const number of numbers) counts[Math.max(0,Math.min(8,Math.floor((number/scale-low)/width)))]++;
+  return counts.map((count,i)=>({
+    label:format(i===0 ? min : (low+i*width)*scale)+" – "+format(i===8 ? max : (low+(i+1)*width)*scale),count
+  }));
+}
+
+function renderVariableProfile(column) {
+  const panel = byId("profileDetail");
+  panel.replaceChildren();
+  element("h4",column.name,panel);
+  const stats = element("dl","",panel);
+  stats.className = "profile-stats";
+  const fields = [["Válidos",original.rows.length-column.missing],["Faltantes",column.missing],
+    ["Distintos",column.counts.length]];
+  if (column.numbers) {
+    const n = column.numbers;
+    fields.push(["Mínimo",n[0]],["Q1",quantile(n,.25)],["Mediana",quantile(n,.5)],["Q3",quantile(n,.75)],["Máximo",n.at(-1)]);
+  }
+  for (const [label,value] of fields) {
+    const cell = element("div","",stats);
+    element("dt",label,cell);
+    element("dd",value,cell);
+  }
+  if (!column.counts.length) { element("p","La variable está completamente vacía.",panel); return; }
+  const continuous = column.numbers && column.counts.length>12;
+  element("h4",continuous?"Histograma":"Frecuencia de valores",panel);
+  const entries = continuous ? profileHistogram(column.numbers) : column.counts.slice(0,12).map(([label,count])=>({label,count}));
+  if (column.numbers && !continuous) entries.sort((a,b)=>asNumber(a.label)-asNumber(b.label));
+  drawBars(element("div","",panel),entries,"");
+  if (!continuous && column.counts.length>12) element("p","Se muestran los 12 valores más frecuentes.",panel).className="profile-detail-note";
+}
+
+byId("profileSearch").oninput = byId("profileFilter").onchange = () => { profilePage=0;renderProfileCatalog(); };
+byId("profilePrev").onclick=()=>{profilePage--;renderProfileCatalog();};
+byId("profileNext").onclick=()=>{profilePage++;renderProfileCatalog();};
 
 function compareColumns() {
   const result = byId("relationResult");
   const x = byId("relationX").value, y = byId("relationY").value;
+  byId("relationPlot").hidden=true;
   if (x === "" || y === "" || x === y) { result.textContent = "Elige dos columnas numéricas distintas."; return; }
   const markers = markerSet(byId("markers").value);
   const pairs = original.rows.map(row => [row[Number(x)].trim(),row[Number(y)].trim()])
@@ -1148,6 +1290,42 @@ function compareColumns() {
   result.textContent = Number.isFinite(correlation)
     ? "Correlación de Pearson: "+format(Math.max(-1,Math.min(1,correlation)))+" · "+pairs.length+" pares válidos."
     : "La correlación no está definida cuando una columna es constante.";
+  drawScatter(pairs,original.headers[Number(x)],original.headers[Number(y)]);
+}
+
+function drawScatter(pairs,xLabel,yLabel) {
+  const canvas=byId("profileScatter");
+  const context=canvas.getContext?.("2d");
+  if (!context) return;
+  const count=Math.min(pairs.length,1000), width=canvas.width,height=canvas.height;
+  const left=85,right=width-18,top=24,bottom=height-54;
+  context.clearRect(0,0,width,height);
+  const scale = index => {
+    let low=Infinity, high=-Infinity;
+    pairs.forEach(pair=>{low=Math.min(low,pair[index]);high=Math.max(high,pair[index]);});
+    const divisor=Math.max(Math.abs(low),Math.abs(high),1);
+    return {low,high,position:value=>high === low ? 0.5 : (value/divisor-low/divisor)/(high/divisor-low/divisor)};
+  };
+  const x=scale(0),y=scale(1);
+  context.strokeStyle="#bdcec2";
+  context.strokeRect(left,top,right-left,bottom-top);
+  context.fillStyle="#31564b";
+  context.font="13px system-ui";
+  context.fillText(yLabel,left,16);
+  context.fillText(xLabel,left,bottom+43);
+  context.fillText(format(x.low),left,bottom+18);
+  context.fillText(format(x.high),right-context.measureText(format(x.high)).width,bottom+18);
+  context.fillText(format(y.low),8,bottom);
+  context.fillText(format(y.high),8,top+10);
+  context.fillStyle="rgba(22,110,82,.42)";
+  for (let i=0;i<count;i++) {
+    const point=pairs[Math.floor(i*pairs.length/count)];
+    const a=left+x.position(point[0])*(right-left),b=bottom-y.position(point[1])*(bottom-top);
+    context.beginPath();context.arc(a,b,2.7,0,Math.PI*2);context.fill();
+  }
+  canvas.setAttribute("aria-label",`Gráfico de dispersión de ${xLabel} y ${yLabel}`);
+  byId("pointCount").textContent=`${format(count)} de ${format(pairs.length)} puntos representados.`;
+  byId("relationPlot").hidden=false;
 }
 
 byId("compareColumns").onclick = compareColumns;
