@@ -72,6 +72,11 @@ dialog::backdrop{background:#102721aa}
 <div style="flex:1 1 260px"><label for="importSearch">Buscar en los datos</label><input id="importSearch" type="search" style="width:100%;padding:.55rem" placeholder="Busca un valor o un número de fila"></div>
 <button id="pythonCheck" type="button" class="secondary">Verificar con Python</button>
 <p id="pythonStatus" role="status" hidden style="flex-basis:100%;margin:0"></p></div>
+<details class="import-top" style="padding-block:.35rem" open><summary>Elegir las columnas a importar</summary>
+<button id="allImportColumns" type="button" class="secondary">Seleccionar todas</button>
+<button id="noneImportColumns" type="button" class="secondary">Quitar selección</button>
+<div id="importColumns" style="max-height:9rem;overflow:auto;display:flex;flex-wrap:wrap;gap:.25rem 1rem"></div>
+<p id="importColumnStatus" role="status" style="margin:.3rem 0"></p></details>
 <div id="importTable" role="region" aria-label="Datos originales" tabindex="0"></div>
 <div class="import-actions">
 <p id="importRange" role="status"></p>
@@ -179,6 +184,50 @@ dialog::backdrop{background:#102721aa}
 </fieldset>
 <p id="imputationStatus" role="status"></p>
 
+<details id="businessRules">
+<summary>Formatos, unidades y validaciones de negocio</summary>
+<fieldset><legend>Convertir números e importes</legend>
+<label for="numericColumns">Columnas para convertir</label>
+<select id="numericColumns" multiple size="4" aria-describedby="numericHelp"></select>
+<p id="numericHelp" class="muted">Usa Ctrl o Cmd para elegir varias. El formato también se usa en las comprobaciones de rangos y subtotales.</p>
+<label for="inputLocale">Formato numérico de entrada</label>
+<select id="inputLocale"><option value="comma">Coma decimal · $1.234,56</option><option value="dot">Punto decimal · $1,234.56</option></select>
+</fieldset>
+<fieldset><legend>Convertir unidades</legend>
+<label for="unitColumn">Columna</label><select id="unitColumn"></select>
+<label for="unitFactor">Multiplicar por</label><input id="unitFactor" type="number" step="any" value="1000">
+<label for="unitName">Nombre de salida (opcional)</label><input id="unitName" type="text" placeholder="Kilometraje (km)">
+</fieldset>
+<fieldset><legend>Normalizar categorías</legend>
+<label for="categoryColumns">Columnas de texto</label><select id="categoryColumns" multiple size="4"></select>
+<label for="categoryCase">Formato</label><select id="categoryCase"><option value="upper">MAYÚSCULAS</option><option value="lower">minúsculas</option></select>
+<p class="muted">También reduce los espacios interiores consecutivos.</p>
+</fieldset>
+<fieldset><legend>Validar rangos y subtotales</legend>
+<label for="rangeColumn">Columna con límites válidos</label><select id="rangeColumn"></select>
+<label for="rangeMin">Mínimo</label><input id="rangeMin" type="number" step="any">
+<label for="rangeMax">Máximo</label><input id="rangeMax" type="number" step="any">
+<label for="quantityColumn">Cantidad</label><select id="quantityColumn"></select>
+<label for="priceColumn">Precio unitario</label><select id="priceColumn"></select>
+<label for="subtotalColumn">Subtotal</label><select id="subtotalColumn"></select>
+<label for="subtotalTolerance">Tolerancia absoluta del subtotal</label><input id="subtotalTolerance" type="number" min="0" step="any" value="0.01">
+</fieldset>
+<fieldset><legend>Revisar registros con clave repetida</legend>
+<label for="keyColumns">Columnas que forman la clave</label><select id="keyColumns" multiple size="4"></select>
+<p class="muted">Se señalan filas con la misma clave y otros valores distintos. La revisión no elimina esos registros.</p>
+</fieldset>
+</details>
+<label><input type="checkbox" id="dropEmptyColumns"> Retirar columnas completamente vacías del CSV y del análisis</label>
+<p id="emptyColumnNames" class="muted"></p>
+<button id="inspectRules" type="button" class="secondary">Revisar reglas en las filas originales</button>
+<div id="ruleAudit" hidden>
+<h4>Filas señaladas por las reglas</h4>
+<p id="ruleAuditStatus" role="status"></p>
+<div id="ruleAuditGrid"></div>
+<button type="button" id="ruleAuditPrev" class="secondary">Anterior</button>
+<button type="button" id="ruleAuditNext" class="secondary">Siguiente</button>
+</div>
+
 <button id="apply">Aplicar limpieza</button>
 </section>
 <section id="result" hidden>
@@ -186,6 +235,7 @@ dialog::backdrop{background:#102721aa}
 <div id="report"></div>
 <details open><summary>Primeras 10 filas después de la limpieza</summary><div id="preview"></div></details>
 <button id="download">Descargar CSV limpio</button>
+<button id="cleanLog" type="button" class="secondary">Descargar registro de limpieza</button>
 </section>
 <section id="prepare" hidden>
 <h2>3. Preparar el análisis</h2>
@@ -366,12 +416,17 @@ function refresh() {
     markers:new Set(byId("markers").value.split(",").map(value=>value.trim().toLowerCase()).filter(Boolean)),
     column:column === "" ? -1 : Number(column), find:byId("find").value, replace:byId("replace").value
   });
-  const imputation = fillMissing(output, readImputation());
+  const config = readCleanRules();
+  const changed = applyValueRules(output,config);
+  const imputation = fillMissing(changed.rows, readImputation());
+  configureCleanExport(imputation.rows,config);
   cleaned = imputation.rows;
-  prepareMining(output);
+  prepareMining(projectRows(changed.rows,exportColumns),exportHeaders);
   showQuality();
   showCleanOutcome(cleaned);
-  byId("imputationStatus").textContent = describeImputation(imputation);
+  showRuleAudit(config);
+  byId("imputationStatus").textContent = describeImputation(imputation)+" "+describeValueChanges(changed,config);
+  recordCleaning(config,counts);
   byId("download").disabled = false;
   byId("result").hidden = false;
   byId("summary").textContent = original.rows.length + " filas de entrada · " + output.length + " filas en el resultado · " +
@@ -382,7 +437,7 @@ function refresh() {
     original.headers.map((name,i) => [name,original.rows.filter(row=>row[i].trim()==="").length,
       cleaned.filter(row=>row[i].trim()==="").length,new Set(cleaned.map(row=>row[i]).filter(value=>value.trim()!=="")).size]));
   byId("preview").replaceChildren();
-  table(byId("preview"),original.headers,cleaned.slice(0,10));
+  table(byId("preview"),exportHeaders,projectRows(cleaned.slice(0,10),exportColumns));
 }
 function load() {
   const status = byId("status");
@@ -443,13 +498,14 @@ function cancelImport() {
 byId("cancelImport").onclick = cancelImport;
 byId("importPreview").oncancel = event => { event.preventDefault(); cancelImport(); };
 byId("confirmImport").onclick = () => {
-  if (!pending) return;
+  if (!pending || !importSelected.length) return;
   stopPython();
-  original = pending;
+  original = selectedImport(pending);
   resetMining();
   initializeQuality();
   showUnderstanding();
   initializeCleanVisuals();
+  initializeCleanRules();
   pending = undefined;
   const filename = loadedFile.name;
   loadedFile = undefined;
@@ -466,7 +522,7 @@ byId("confirmImport").onclick = () => {
 byId("apply").onclick = () => {
   try { refresh(); byId("cleanComparison").scrollIntoView?.({block:"start",behavior:"smooth"}); } catch (error) { byId("imputationStatus").textContent = error.message; }
 };
-byId("settings").oninput = event => { if (["qualityKind","chartColumn"].includes(event.target.id)) return; byId("download").disabled = true; resetMining(); clearCleanOutcome(); };
+byId("settings").oninput = event => { if (["qualityKind","chartColumn"].includes(event.target.id)) return; byId("download").disabled = true; byId("cleanLog").disabled = true; resetMining(); clearCleanOutcome(); };
 function csv(headers,rows) {
   return [headers,...rows].map(row => row.map(value => {
     const safe = /^[\s]*[=+@-]/.test(value) && !/^[+-]\d+(?:[.,]\d+)?(?:e[+-]?\d+)?$/i.test(value) ? "'" + value : value;
@@ -474,7 +530,7 @@ function csv(headers,rows) {
   }).join(",")).join("\r\n");
 }
 byId("download").onclick = () => {
-  const url = URL.createObjectURL(new Blob(["\uFEFF",csv(original.headers,cleaned)],{type:"text/csv;charset=utf-8"}));
+  const url = URL.createObjectURL(new Blob(["\uFEFF",csv(exportHeaders,projectRows(cleaned,exportColumns))],{type:"text/csv;charset=utf-8"}));
   const link = document.createElement("a");
   link.href = url; link.download = "datos-limpios.csv"; link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -699,9 +755,8 @@ function fillColumnSelect(id) {
   if ([...select.options].some(option => option.value === previous)) select.value = previous;
 }
 
-function prepareMining(rows) {
+function prepareMining(rows, headers = original.headers) {
   if (!rows.length) { resetMining(); return; }
-  const headers = original.headers;
   data = {headers, rows, columns:headers.map((name,index) => {
     const values = rows.map(row => row[index]).filter(value => !missing(value));
     return {name,index,counts:frequencies(values),numbers:values.length > 0 && values.every(numeric),
@@ -1113,6 +1168,7 @@ function resetImportTools() {
   byId("importSearch").value = "";
   byId("pythonCheck").disabled = false;
   byId("pythonStatus").hidden = true;
+  initializeImportSelection();
   importMatches = pending.rows.map((_,index) => index);
 }
 
@@ -1122,12 +1178,12 @@ function showImportPage() {
   const container = byId("importTable");
   container.replaceChildren();
   if (!importMatches.length) element("p","No hay filas que coincidan con la búsqueda.",container);
-  else table(container,["Fila",...pending.importHeaders.map(value=>value||"(sin nombre)")],
-    importMatches.slice(start,end).map(index=>[index+1,...pending.rows[index]]));
+  else table(container,["Fila",...importSelected.map(index=>pending.importHeaders[index]||"(sin nombre)")],
+    importMatches.slice(start,end).map(index=>[index+1,...importSelected.map(column=>pending.rows[index][column])]));
   container.scrollTop = 0;
   const range = end ? "Filas "+(start+1)+"–"+end+" de "+importMatches.length : "0 coincidencias";
   const filtered = byId("importSearch").value.trim() ? " · "+pending.rows.length+" filas en el archivo" : "";
-  byId("importRange").textContent = range+" · "+pending.headers.length+" columnas"+filtered;
+  byId("importRange").textContent = range+" · "+importSelected.length+" columnas"+filtered;
   byId("importPrevious").disabled = start === 0;
   byId("importNext").disabled = end === importMatches.length;
 }
@@ -1136,7 +1192,7 @@ function searchImport() {
   if (!pending) return;
   const query = byId("importSearch").value.trim().toLocaleLowerCase("es");
   importMatches = pending.rows.flatMap((row,index) => !query || String(index+1) === query ||
-    row.some(value=>value.toLocaleLowerCase("es").includes(query)) ? [index] : []);
+    importSelected.some(column=>row[column].toLocaleLowerCase("es").includes(query)) ? [index] : []);
   importPage = 0;
   showImportPage();
 }
@@ -1207,7 +1263,8 @@ byId("pythonCheck").onclick = () => {
     worker.onerror = () => { if (worker === pythonWorker) finish(null); };
     worker.onmessage = ({data}) => { if (worker === pythonWorker) finish(data); };
     pythonTimer = setTimeout(()=>finish(null),60000);
-    worker.postMessage({headers:pending.headers,rows:pending.rows});
+    const selected = selectedImport(pending);
+    worker.postMessage({headers:selected.headers,rows:selected.rows});
   } catch { finish(null); }
   finally { setTimeout(()=>URL.revokeObjectURL(url),1000); }
 };
@@ -1411,6 +1468,266 @@ function clearCleanOutcome() {
 byId("chartColumn").onchange = renderDistribution;
 byId("reviewPrev").onclick = () => { reviewPage--; renderReview(); };
 byId("reviewNext").onclick = () => { reviewPage++; renderReview(); };
+let importSelected = [], importColumnChecks = [];
+
+function projectRows(rows, indices) {
+  return rows.map(row=>indices.map(index=>row[index]));
+}
+
+function selectedImport(data) {
+  return {...data,headers:importSelected.map(index=>data.headers[index]),
+    importHeaders:importSelected.map(index=>data.importHeaders[index]),
+    rows:projectRows(data.rows,importSelected)};
+}
+
+function updateImportSelection() {
+  importSelected = importColumnChecks.flatMap((box,index)=>box.checked ? [index] : []);
+  byId("confirmImport").disabled = byId("pythonCheck").disabled = importSelected.length === 0;
+  byId("importColumnStatus").textContent = importSelected.length
+    ? `${importSelected.length} de ${importColumnChecks.length} columnas seleccionadas.`
+    : "Selecciona al menos una columna para importar.";
+  stopPython();
+  byId("pythonStatus").hidden = true;
+  searchImport();
+}
+
+function initializeImportSelection() {
+  const area = byId("importColumns");
+  area.replaceChildren();
+  importColumnChecks = pending.headers.map(name=>{
+    const label = element("label","",area);
+    const box = element("input","",label);
+    box.type = "checkbox";
+    box.checked = true;
+    box.onchange = updateImportSelection;
+    label.append(" "+name);
+    return box;
+  });
+  updateImportSelection();
+}
+
+byId("allImportColumns").onclick = () => {
+  importColumnChecks.forEach(box=>box.checked=true);
+  updateImportSelection();
+};
+byId("noneImportColumns").onclick = () => {
+  importColumnChecks.forEach(box=>box.checked=false);
+  updateImportSelection();
+};
+let exportColumns = [], exportHeaders = [], auditPage = 0, auditIssues = [], auditCount = 0, cleaningLog = "";
+const auditPageSize = 20;
+
+function selectIndex(id) {
+  const value = byId(id).value;
+  return value === "" ? null : Number(value);
+}
+
+function selectedIndices(id) {
+  return Array.from(byId(id).selectedOptions).filter(option=>option.value !== undefined)
+    .map(option=>Number(option.value));
+}
+
+function readCleanRules() {
+  const unit = selectIndex("unitColumn");
+  const factor = Number(byId("unitFactor").value);
+  const range = selectIndex("rangeColumn");
+  const low = byId("rangeMin").value === "" ? -Infinity : Number(byId("rangeMin").value);
+  const high = byId("rangeMax").value === "" ? Infinity : Number(byId("rangeMax").value);
+  const subtotal = ["quantityColumn","priceColumn","subtotalColumn"].map(selectIndex);
+  const tolerance = Number(byId("subtotalTolerance").value);
+  if (unit !== null && (!Number.isFinite(factor) || factor === 0)) throw new Error("El factor de unidades debe ser un número distinto de cero.");
+  if (range !== null && low > high) throw new Error("El mínimo del rango debe ser menor o igual que el máximo.");
+  if (subtotal.some(index=>index !== null) && (subtotal.some(index=>index === null) || new Set(subtotal).size !== 3))
+    throw new Error("Selecciona tres columnas distintas para cantidad, precio y subtotal.");
+  if (!Number.isFinite(tolerance) || tolerance<0) throw new Error("Escribe una tolerancia de subtotal válida.");
+  const unitName = byId("unitName").value.trim();
+  if (unit !== null && unitName && original.headers.some((name,index)=>index!==unit && name===unitName))
+    throw new Error("El nombre de salida ya existe en otra columna.");
+  return {unit,factor,unitName,range,low,high,subtotal,tolerance,
+    numeric:new Set(selectedIndices("numericColumns")),categories:new Set(selectedIndices("categoryColumns")),
+    key:selectedIndices("keyColumns"),format:byId("inputLocale").value||"comma",
+    uppercase:byId("categoryCase").value!=="lower",dropEmpty:byId("dropEmptyColumns").checked};
+}
+
+function parseLocalAmount(raw,format) {
+  const compact = raw.trim().replace(/\s+/gu,"").replace(/^\((.+)\)$/u,"-$1")
+    .replace(/^([+-]?)\p{Sc}/u,"$1").replace(/\p{Sc}$/u,"");
+  if (!compact) return null;
+  const comma = format === "comma";
+  const pattern = comma ? /^[+-]?(?:(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?|,\d+)$/ :
+    /^[+-]?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)$/;
+  if (!pattern.test(compact)) return null;
+  const value = Number(comma ? compact.replace(/\./g,"").replace(",",".") : compact.replace(/,/g,""));
+  return Number.isFinite(value) ? value : null;
+}
+
+function applyValueRules(rows, rules) {
+  let numericChanges = 0, unitChanges = 0, categoryChanges = 0;
+  const transformed = rows.map(row=>row.map((value,column)=>{
+    if (!value.trim()) return value;
+    if (rules.unit === column || rules.numeric.has(column)) {
+      const numericValue = parseLocalAmount(value,rules.format);
+      if (numericValue === null) return value;
+      const result = rules.unit === column ? numericValue*rules.factor : numericValue;
+      if (!Number.isFinite(result)) return value;
+      const next = String(result);
+      if (next !== value) {
+        if (column === rules.unit) unitChanges++; else numericChanges++;
+      }
+      return next;
+    }
+    if (rules.categories.has(column)) {
+      const normalized = value.trim().replace(/\s+/gu," ");
+      const next = rules.uppercase ? normalized.toLocaleUpperCase("es") : normalized.toLocaleLowerCase("es");
+      if (next !== value) categoryChanges++;
+      return next;
+    }
+    return value;
+  }));
+  return {rows:transformed,numericChanges,unitChanges,categoryChanges};
+}
+
+function configureCleanExport(rows,config) {
+  const kept = original.headers.map((_,i)=>i).filter(index=>
+    !config.dropEmpty || !rows.length || rows.some(row=>row[index].trim()!==""));
+  if (!kept.length) throw new Error("Retirar las columnas vacías dejaría la tabla sin columnas.");
+  exportColumns=kept;
+  exportHeaders=kept.map(index=>index===config.unit && config.unitName ? config.unitName : original.headers[index]);
+}
+
+function describeValueChanges({numericChanges,unitChanges,categoryChanges}) {
+  return "Importes o números convertidos: "+numericChanges+" · Unidades convertidas: "+unitChanges+
+    " · Categorías normalizadas: "+categoryChanges+" · Columnas retiradas: "+(original.headers.length-exportColumns.length)+".";
+}
+
+function checkBusinessRows(rows,rules,markers) {
+  const issues = [];
+  let count = 0;
+  const known = new Map();
+  const targets = new Set(rules.numeric);
+  if (rules.unit !== null) targets.add(rules.unit);
+  const mark = (row,fields,description) => {
+    count++;
+    if (issues.length < 5000) issues.push({row,fields,description});
+  };
+  rows.forEach((row,index)=>{
+    const readNumber = (column,scale = true) => {
+      if (isBlankValue(row[column],markers)) return null;
+      const value = parseLocalAmount(row[column],rules.format);
+      const scaled = scale && value !== null && rules.unit===column ? value*rules.factor : value;
+      return Number.isFinite(scaled) ? scaled : null;
+    };
+    targets.forEach(column=>{
+      if (!isBlankValue(row[column],markers) && readNumber(column) === null)
+        mark(index,[column],"Valor incompatible con el formato numérico seleccionado.");
+    });
+    if (rules.range !== null && !isBlankValue(row[rules.range],markers)) {
+      const value = readNumber(rules.range);
+      if (value===null) mark(index,[rules.range],"No se pudo comprobar el rango: valor no numérico.");
+      else if (value<rules.low || value>rules.high) mark(index,[rules.range],"Fuera del rango permitido: "+format(value)+".");
+    }
+    if (rules.subtotal.every(column=>column !== null)) {
+      const [quantity,price,subtotal] = rules.subtotal.map(column=>readNumber(column,false));
+      if ([quantity,price,subtotal].some(value=>value === null)) mark(index,rules.subtotal,"No se pudo verificar el subtotal: faltan números válidos.");
+      else if (Math.abs(quantity*price-subtotal)>rules.tolerance+Number.EPSILON*Math.abs(subtotal)*4)
+        mark(index,rules.subtotal,"Subtotal esperado: "+format(quantity*price)+". Observado: "+format(subtotal)+".");
+    }
+    if (rules.key.length && rules.key.every(column=>!isBlankValue(row[column],markers))) {
+      const values=row.map(value=>value.trim());
+      const key = JSON.stringify(rules.key.map(column=>values[column]));
+      const first = known.get(key);
+      if (!first) known.set(key,{index,values});
+      else {
+        const changed = values.flatMap((value,column)=>value!==first.values[column] ? [column] : []);
+        if (changed.length) mark(index,[...rules.key,...changed],"Misma clave que la fila "+(first.index+1)+" con valores distintos.");
+      }
+    }
+  });
+  return {issues,count};
+}
+
+function renderRuleAudit() {
+  byId("ruleAudit").hidden = false;
+  const start = auditPage*auditPageSize, end = Math.min(start+auditPageSize,auditIssues.length);
+  byId("ruleAuditStatus").textContent = auditCount
+    ? `${format(auditCount)} observaciones. Casos ${start+1}–${end} de ${format(auditCount)}.`+
+      (auditCount>auditIssues.length ? " Se muestran hasta 5.000." : "")
+    : "Las reglas configuradas no encontraron problemas en las filas originales.";
+  const target=byId("ruleAuditGrid");
+  target.replaceChildren();
+  if (auditIssues.length) table(target,["Fila original","Columnas y valores","Observación"],auditIssues.slice(start,end).map(issue=>
+    [issue.row+1,issue.fields.map(column=>original.headers[column]+": "+(original.rows[issue.row][column]||"(vacío)")).join(" · "),issue.description]));
+  byId("ruleAuditPrev").disabled=start===0;
+  byId("ruleAuditNext").disabled=end===auditIssues.length;
+}
+
+function showRuleAudit(rules) {
+  if (!rules.numeric.size && rules.unit===null && rules.range===null && rules.subtotal[0]===null && !rules.key.length) {
+    byId("ruleAudit").hidden=true;
+    auditCount=0;
+    return;
+  }
+  const result = checkBusinessRows(original.rows,rules,qualityRules().markers);
+  auditIssues=result.issues;
+  auditCount=result.count;
+  auditPage=0;
+  renderRuleAudit();
+}
+
+function initializeCleanRules() {
+  for (const id of ["numericColumns","categoryColumns","keyColumns","unitColumn","rangeColumn","quantityColumn","priceColumn","subtotalColumn"]) {
+    const select=byId(id);
+    select.replaceChildren();
+    if (!["numericColumns","categoryColumns","keyColumns"].includes(id)) {
+      element("option","Sin seleccionar",select).value="";
+      select.value="";
+    }
+    original.headers.forEach((name,index)=>element("option",name,select).value=index);
+  }
+  for (const id of ["unitName","rangeMin","rangeMax"]) byId(id).value="";
+  byId("inputLocale").value="comma";
+  byId("unitFactor").value="1000";
+  byId("subtotalTolerance").value="0.01";
+  byId("dropEmptyColumns").checked=false;
+  const markers=qualityRules().markers;
+  const empty = original.headers.filter((_,index)=>original.rows.every(row=>isBlankValue(row[index],markers)));
+  byId("emptyColumnNames").textContent=empty.length ? "Completamente vacías: "+empty.join(", ")+".":"No se encontraron columnas completamente vacías.";
+  byId("ruleAudit").hidden=true;
+}
+
+function recordCleaning(config,counts) {
+  const names = columns => [...columns].map(i=>original.headers[i]).join(", ") || "ninguna";
+  const imputation = readImputation();
+  const namesRemoved = original.headers.filter((_,index)=>!exportColumns.includes(index));
+  cleaningLog = [
+    "Registro de limpieza",
+    "Columnas importadas: "+original.headers.join(", "),
+    "Filas de entrada: "+original.rows.length+" · Filas de salida: "+cleaned.length,
+    "Duplicados retirados: "+counts.duplicates+" · Filas vacías retiradas: "+counts.empty,
+    "Celdas recortadas: "+counts.spaces+" · Marcadores de faltante convertidos: "+counts.markers+" · Reemplazos exactos: "+counts.replaced,
+    "Formato numérico: "+config.format+" decimal · Columnas convertidas: "+names(config.numeric),
+    "Unidades: "+(config.unit===null?"sin conversión":original.headers[config.unit]+" × "+config.factor),
+    "Categorías normalizadas: "+names(config.categories),
+    "Imputación: "+byId("fillMethod").selectedOptions[0]?.textContent+" · Columna: "+(imputation.column===null?"todas las compatibles":original.headers[imputation.column]),
+    "Columnas retiradas: "+(namesRemoved.join(", ")||"ninguna"),
+    "Observaciones de reglas en datos originales: "+auditCount,
+    byId("imputationStatus").textContent
+  ].join("\n");
+  byId("cleanLog").disabled=false;
+}
+
+byId("inspectRules").onclick = () => {
+  try { showRuleAudit(readCleanRules()); }
+  catch(error) { byId("ruleAudit").hidden=false; byId("ruleAuditStatus").textContent=error.message; byId("ruleAuditGrid").replaceChildren(); }
+};
+byId("ruleAuditPrev").onclick=()=>{auditPage--;renderRuleAudit();};
+byId("ruleAuditNext").onclick=()=>{auditPage++;renderRuleAudit();};
+byId("cleanLog").onclick=()=>{
+  const url=URL.createObjectURL(new Blob([cleaningLog],{type:"text/plain;charset=utf-8"}));
+  const link=document.createElement("a");
+  link.href=url;link.download="registro-limpieza.txt";link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
 
 </script>
 </html>
