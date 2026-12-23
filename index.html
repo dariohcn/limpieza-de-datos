@@ -183,6 +183,74 @@ details[open]>summary{color:#a2ecd9}
 @media(max-width:850px){.app-workspace{grid-template-columns:minmax(0,1fr);padding-inline:.75rem;gap:.6rem}.flow-rail{top:0}.workflow-links{padding:.35rem .5rem;background:#101e2ef5;overflow:auto}.workflow-links h2{display:none}#flowTrack{flex-direction:row;width:max-content}#flowTrack #flowIndicator{width:0}#flowTrack a,#flowTrack .locked{height:39px;font-size:.8rem}#flowTrack #flowIndicator{height:39px}main section{scroll-margin-top:3.8rem}}
 @media(max-width:450px){.upload-panel{grid-template-columns:minmax(0,1fr)}.upload-glyph{display:none}}
 @media(prefers-reduced-motion:reduce){#flowTrack #flowIndicator{transition:none}}
+:root{color-scheme:light;--page:#f4f6fa;--surface:#fff;--surface-2:#f0f4fa;--line:#d8e0eb;--fg:#15243a;--hint:#4c5e76;--aqua:#2559aa;--violet:#285ebd;--danger:#9d3024}
+body{background:var(--page);color:var(--fg)}
+body>header{background:#fff;border-bottom:1px solid var(--line);padding-block:1.1rem}
+body>header h1{color:#172947}
+main section{box-shadow:0 4px 15px #16385a08}
+.flow-rail .workflow-links{background:#fff;box-shadow:0 4px 15px #16385a08}
+#flowTrack a,#flowTrack .locked{color:#324761}
+#flowTrack .locked{color:#60748a}
+#flowTrack a:hover{background:#edf3fc}
+#flowTrack a[aria-current=step]{color:#16468e}
+#flowTrack i{border-color:#bbc9db}
+#flowTrack a[aria-current=step] i{background:#2559aa;border-color:#2559aa;color:white}
+#flowTrack #flowIndicator{background:#e7effc;border-color:#c4d6f2}
+button{background:#2559aa;color:white;box-shadow:none}
+button:hover{background:#184589;color:white}
+button.secondary{background:white;border:1px solid #abbcd3;color:#244b81}
+button.secondary:hover{background:#ebf2fe;color:#153967}
+input[type=text],input[type=search],input[type=number],select,textarea{background:white;border-color:#aebed2;color:var(--fg)}
+input::placeholder,textarea::placeholder{color:#667b93}
+input[type=checkbox]{accent-color:#2559aa}
+.upload-panel{background:#f0f5ff;border-color:#91add6}
+.upload-panel.dragging{border-color:#2559aa;box-shadow:0 0 0 3px #2559aa21}
+.upload-panel p,#file{color:#465e7a}
+.upload-glyph{color:#2151a0;background:#e1ebff;border-color:#bdd1f2}
+#file::file-selector-button{background:#2559aa;color:white;border-color:#2559aa}
+#status:not(:empty){background:#edf4ff;border-left-color:#3871bd}
+a{color:#214f97}
+.profile-pane,.quick-replace,#reviewInCleaning,#cleanComparison,.quality-dashboard,.scatter-card{background:#fff;color:var(--fg);border-color:var(--line);box-shadow:none}
+.profile-kpi,.profile-stats div,.profile-type{background:#edf3fb;color:#29435f}
+.profile-kpi span,.profile-stats dt,.scatter-caption,.scatter-card .muted,.scatter-legend{color:#4c5e76}
+.profile-catalog tr.active td{background:#e8f0fd}
+.profile-catalog tr.active td:first-child{box-shadow:inset 3px 0 #2559aa}
+.profile-catalog button,.chart-row button{color:#245299}
+#qualityVerdict{background:#fff3e6!important;color:#8b401e}
+#qualityVerdict.muted{background:#edf3fb!important;color:#324a69}
+td,th{border-bottom-color:#dce4ef}
+th{background:#eaf0f8;color:#233b5b}
+tbody tr:nth-child(even){background:#f7f9fd}
+tbody tr:hover{background:#edf4ff}
+.visual-card,.visual-card:disabled{background:white;border-color:#c7d4e5;color:#203c64}
+.visual-card:hover,.visual-card[aria-pressed=true]{background:#e9f1ff;color:#194887}
+.visual-card strong{color:#1c4d9a}
+.chart-track{background:#e1e9f6}
+.chart-fill{background:#3970bf}
+.chart-fill.previous{background:#8295b5}
+.scatter-reader{color:#245299}
+.scatter-tooltip{background:#eff5ff;color:#173963;border:1px solid #9cb5d8;box-shadow:0 5px 14px #29416e25}
+.scatter-legend i{background:#3162ae}
+dialog{background:#fff;color:var(--fg);border-color:#afc0d3}
+dialog::backdrop{background:#24375175;backdrop-filter:blur(3px)}
+.import-actions,#importTable{border-color:#d9e2ed}
+#importTable tr:nth-child(even),#importTable tbody tr:nth-child(even){background:#f3f7fc}
+#importTable th:first-child,#importTable td:first-child,#pythonStatus{background:#e8f0fb;color:#253e60}
+details[open]>summary{color:#204986}
+#replaceFeedback{color:#315985}
+.clean-stepper{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem;border-bottom:1px solid var(--line);padding:.35rem 0 .8rem;margin-bottom:1rem}
+.clean-stepper button{margin:0;padding:.58rem .5rem;text-align:left;background:#f2f6fb;color:#334b6b;border:1px solid #d4dfef;line-height:1.22;min-height:3.2rem}
+.clean-stepper button[aria-current=step]{background:#e5efff;color:#174485;border-color:#739bd4}
+.clean-stepper button:hover:not(:disabled){background:#e7effd;color:#173f76}
+.clean-stepper button:disabled{opacity:.7}
+.clean-stepper span{display:inline-grid;place-items:center;border-radius:50%;background:#dce8f9;margin-right:.2rem;width:1.35rem;height:1.35rem}
+.clean-stepper button[aria-current=step] span{background:#2559aa;color:white}
+.clean-instruction{color:#475f7d;margin:.4rem 0 1rem}
+.clean-actions{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:.55rem;margin-top:1rem;padding-top:.75rem;border-top:1px solid var(--line)}
+.clean-actions button{margin:0}
+#cleanError:not(:empty){padding:.55rem .7rem;background:#fff0ec;color:#942d20;border-radius:6px;margin:.6rem 0}
+@media(max-width:850px){.flow-rail .workflow-links{background:#fffffff5}}
+@media(max-width:420px){.clean-stepper{gap:.25rem}.clean-stepper button{font-size:.77rem}.clean-stepper span{display:grid;margin:0 0 .2rem}.clean-actions{justify-content:stretch}.clean-actions button{flex:1 1 9rem}}
 </style><header><h1>Minería de datos</h1><p>Prepara tu archivo, aplica una técnica y documenta la decisión.</p></header>
 <div class="app-workspace">
 <aside class="flow-rail">
@@ -304,7 +372,15 @@ details[open]>summary{color:#a2ecd9}
 </section>
 
 <section id="settings" hidden>
-<h2 id="cleanStep">2. Limpiar los datos</h2><div class="quality-dashboard" aria-labelledby="cleanOverviewTitle">
+<h2 id="cleanStep" tabindex="-1">2. Limpiar los datos</h2>
+<nav class="clean-stepper" aria-label="Pasos de la limpieza">
+<button type="button" id="stepReview" aria-current="step"><span>1</span> Revisar problemas</button>
+<button type="button" id="stepFix"><span>2</span> Elegir correcciones</button>
+<button type="button" id="stepVerify" disabled><span>3</span> Verificar y descargar</button>
+</nav>
+<div id="cleanReview" class="clean-panel">
+<p class="clean-instruction">Pulsa un conteo para revisar qué filas o valores requieren atención.</p>
+<div class="quality-dashboard" aria-labelledby="cleanOverviewTitle">
 <h3 id="cleanOverviewTitle">¿Qué conviene revisar?</h3>
 <div id="visualCards" class="visual-cards"></div>
 <div id="reviewInCleaning" hidden>
@@ -327,12 +403,12 @@ details[open]>summary{color:#a2ecd9}
 </div>
 </div>
 <details><summary>Ver diagnóstico por columna</summary><div id="qualityColumnTable"></div></details>
-<div id="cleanComparison" hidden>
-<h4>Antes y después de la limpieza</h4>
-<div id="compareBars"></div>
-<a href="#result">Ver la tabla limpia y descargar el CSV</a>
 </div>
+
+<div class="clean-actions"><button id="cleanReviewNext" type="button">Elegir correcciones</button></div>
 </div>
+<div id="cleanFix" class="clean-panel" hidden>
+<p class="clean-instruction">Marca las reglas que quieres aplicar. Abre las opciones avanzadas solo si necesitas una corrección específica.</p>
 
 <h3>Elegir correcciones</h3><fieldset><legend>Reglas básicas</legend>
 <label><input id="trim" type="checkbox" checked> Quitar espacios al inicio y al final</label>
@@ -439,15 +515,13 @@ details[open]>summary{color:#a2ecd9}
 </fieldset>
 </details>
 
-<button id="apply">Aplicar limpieza</button>
-</section>
-<section id="result" hidden>
+<div class="clean-actions"><button id="cleanFixBack" class="secondary" type="button">Volver al diagnóstico</button><button id="apply">Aplicar y ver resultados</button></div><p id="cleanError" role="alert"></p></div><div id="cleanVerify" class="clean-panel" hidden><div id="cleanComparison" hidden><h3>3. Verificar cambios</h3><div id="compareBars"></div></div><div id="result" hidden>
 <h2>Resultado de la limpieza</h2><p id="summary" role="status"></p>
 <div id="report"></div>
 <details open><summary>Primeras 10 filas después de la limpieza</summary><div id="preview"></div></details>
 <button id="download">Descargar CSV limpio</button>
 <button id="cleanLog" type="button" class="secondary">Descargar registro de limpieza</button>
-</section>
+<button id="cleanVerifyBack" class="secondary" type="button">Editar correcciones</button></div></div></section>
 <section id="prepare" hidden>
 <h2>3. Preparar el análisis</h2>
 <div id="overview"></div>
@@ -721,6 +795,7 @@ byId("confirmImport").onclick = () => {
   initializeCleanRules();
   initializeExtraRules();
   resetQuickReplace();
+  resetCleanWizard();
   pending = undefined;
   const filename = loadedFile.name;
   loadedFile = undefined;
@@ -735,9 +810,10 @@ byId("confirmImport").onclick = () => {
   byId("importPreview").close();
 };
 byId("apply").onclick = () => {
-  try { refresh(); byId("cleanComparison").scrollIntoView?.({block:"start",behavior:"smooth"}); } catch (error) { byId("imputationStatus").textContent = error.message; }
+  byId("cleanError").textContent = "";
+  try { refresh(); verifyCleanWizard(); } catch (error) { byId("cleanError").textContent = error.message; }
 };
-byId("settings").oninput = event => { if (["qualityKind","chartColumn"].includes(event.target.id)) return; byId("download").disabled = true; byId("cleanLog").disabled = true; if (["column","find","replace","trim","markers"].includes(event.target.id)) updateQuickReplace(); resetMining(); clearCleanOutcome(); };
+byId("settings").oninput = event => { if (["qualityKind","chartColumn"].includes(event.target.id)) return; byId("download").disabled = true; byId("cleanLog").disabled = true; if (["column","find","replace","trim","markers"].includes(event.target.id)) updateQuickReplace(); resetMining(); clearCleanOutcome(); invalidateCleanVerification(); };
 function csv(headers,rows) {
   return [headers,...rows].map(row => row.map(value => {
     const safe = /^[\s]*[=+@-]/.test(value) && !/^[+-]\d+(?:[.,]\d+)?(?:e[+-]?\d+)?$/i.test(value) ? "'" + value : value;
@@ -2188,10 +2264,10 @@ function paintScatter() {
   const xp=value=>left+9+x.position(value)*(right-left-18);
   const yp=value=>bottom-9-y.position(value)*(bottom-top-18);
   const grid=(a,b,c,d)=>{
-    context.strokeStyle="#294055";
+    context.strokeStyle="#dae4f2";
     context.beginPath();context.moveTo(a,b);context.lineTo(c,d);context.stroke();
   };
-  context.fillStyle="#b6cbd8";
+  context.fillStyle="#536a86";
   context.textAlign="center";
   for (const value of axisSteps(x,width<450?4:6)) {
     const a=xp(value);
@@ -2204,9 +2280,9 @@ function paintScatter() {
     grid(left,b,right,b);
     context.fillText(format(value),left-9,b+4,left-12);
   }
-  context.strokeStyle="#607a8b";
+  context.strokeStyle="#a8bad2";
   context.strokeRect(left,top,right-left,bottom-top);
-  context.fillStyle="#eff9fa";
+  context.fillStyle="#203b60";
   context.font="600 13px system-ui";
   context.textAlign="left";
   context.fillText(yLabel,left,16,right-left);
@@ -2216,11 +2292,11 @@ function paintScatter() {
     mark.screenX=xp(mark.a);mark.screenY=yp(mark.b);
     mark.radius=3+9*Math.sqrt((mark.count-1)/Math.max(1,max-1));
     const active=index===scatterSelected;
-    context.fillStyle=active?"#d1fff1":`rgba(118,237,200,${mark.count === 1 ? .43 : .60+.27*mark.count/max})`;
+    context.fillStyle=active?"#173b72":`rgba(49,98,174,${mark.count === 1 ? .46 : .61+.27*mark.count/max})`;
     context.beginPath();
     context.arc(mark.screenX,mark.screenY,mark.radius+(active?2:0),0,Math.PI*2);
     context.fill();
-    if(active){context.strokeStyle="#ffffff";context.stroke();}
+    if(active){context.strokeStyle="#24477a";context.stroke();}
   };
   marks.forEach(draw);
   if(scatterSelected>=0) draw(marks[scatterSelected],scatterSelected);
@@ -2400,6 +2476,50 @@ function fillInOrder(rows,method,column,group) {
   }
   return {rows:output,filled,skipped:0};
 }
+let cleanStage=0;
+let cleanVerified=false;
+const cleanStagePanels=["cleanReview","cleanFix","cleanVerify"];
+const cleanStageButtons=["stepReview","stepFix","stepVerify"];
+
+function showCleanStage(stage, move = true) {
+  if (stage === 2 && !cleanVerified) return;
+  cleanStage=stage;
+  cleanStagePanels.forEach((name,index)=>{
+    byId(name).hidden=index!==stage;
+    const button=byId(cleanStageButtons[index]);
+    if (index===stage) button.setAttribute("aria-current","step");
+    else button.removeAttribute?.("aria-current");
+  });
+  if (move) {
+    animatePanel(byId(cleanStagePanels[stage]));
+    byId("cleanStep").focus?.({preventScroll:true});
+    byId("cleanStep").scrollIntoView?.({block:"start"});
+  }
+}
+
+function resetCleanWizard() {
+  cleanVerified=false;
+  byId("stepVerify").disabled=true;
+  byId("cleanError").textContent="";
+  showCleanStage(0,false);
+}
+
+function invalidateCleanVerification() {
+  cleanVerified=false;
+  byId("stepVerify").disabled=true;
+  if (cleanStage===2) showCleanStage(1,false);
+}
+
+function verifyCleanWizard() {
+  cleanVerified=true;
+  byId("stepVerify").disabled=false;
+  showCleanStage(2);
+}
+
+cleanStageButtons.forEach((name,index)=>{byId(name).onclick=()=>showCleanStage(index);});
+byId("cleanReviewNext").onclick=()=>showCleanStage(1);
+byId("cleanFixBack").onclick=()=>showCleanStage(0);
+byId("cleanVerifyBack").onclick=()=>showCleanStage(1);
 if (typeof window !== "undefined") {
   const uploadPanel=byId("uploadPanel");
   for (const type of ["dragenter","dragover"]) uploadPanel.addEventListener(type,event=>{
