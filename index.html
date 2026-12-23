@@ -109,13 +109,103 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,su
 .replace-examples button{margin:0;max-width:100%;overflow-wrap:anywhere;padding:.3rem .55rem}
 #replaceFeedback{color:#315c55;margin:.6rem 0}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0s!important;transition-duration:0s!important;scroll-behavior:auto!important}}
+:root{color-scheme:dark;--page:#09121f;--surface:#101d2c;--surface-2:#152538;--line:#2b4054;--fg:#edf5fb;--hint:#a9c0d1;--aqua:#79eac9;--violet:#bfb6ff;--danger:#ffad9f}
+body{background:radial-gradient(ellipse at 81% 0%,#142840 0%,transparent 48rem),var(--page);color:var(--fg);font-family:Inter,"Segoe UI",system-ui,sans-serif}
+body>header{box-sizing:border-box;background:transparent;border-bottom:1px solid #263d50;padding:1.55rem max(4vw,1rem) 1.45rem}
+body>header h1{font-size:clamp(1.9rem,4vw,3rem);letter-spacing:-.055em;margin:0 0 .3rem}
+body>header p{color:var(--hint);margin:0}
+.app-workspace{display:grid;grid-template-columns:minmax(185px,220px) minmax(0,1fr);gap:clamp(.8rem,2vw,1.65rem);max-width:1440px;margin:auto;padding:1.25rem max(4vw,1rem) 3rem;align-items:start}
+.app-workspace main{min-width:0;width:100%;max-width:none;margin:0;padding:0}
+.flow-rail{position:sticky;top:1rem;z-index:4;min-width:0}
+.workflow-links{display:block;background:#101e2e;border:1px solid var(--line);border-radius:13px;padding:.65rem;margin:0;box-shadow:0 10px 30px #0003}
+.workflow-links h2{font-size:.78rem;letter-spacing:.06em;color:var(--hint);padding:.45rem .55rem;margin:0}
+#flowTrack{display:flex;flex-direction:column;gap:.2rem;list-style:none;position:relative;padding:0;margin:0}
+#flowTrack li{position:relative;z-index:1;list-style:none}
+#flowTrack a,#flowTrack .locked{height:42px;display:flex;align-items:center;gap:.55rem;padding:0 .55rem;white-space:nowrap;font-size:.87rem;text-decoration:none;border:0;border-radius:8px;background:transparent;color:var(--fg)}
+#flowTrack a[hidden]{display:none}
+#flowTrack .locked{display:none;color:#829aad}
+#flowTrack a[hidden]+.locked{display:flex}
+#flowTrack a:hover{background:#20394b80}
+#flowTrack a[aria-current=step]{color:#aff8e2;font-weight:650}
+#flowTrack i{display:grid;place-items:center;flex:none;font-style:normal;font-size:.72rem;border:1px solid #405870;border-radius:50%;width:1.4rem;height:1.4rem}
+#flowTrack a[aria-current=step] i{background:#8ef3d7;border-color:#8ef3d7;color:#102c31}
+#flowTrack #flowIndicator{position:absolute;z-index:0;inset:0 auto auto 0;width:100%;height:42px;pointer-events:none;background:linear-gradient(95deg,#214740,#17334a);border-radius:8px;border:1px solid #40766f;transition:transform .26s var(--ease-out),width .26s var(--ease-out)}
+main section{background:var(--surface);border-color:var(--line);border-radius:14px;padding:clamp(.8rem,2vw,1.4rem);margin-bottom:1rem;box-shadow:0 10px 32px #0002;scroll-margin-top:1rem}
+main h2{font-size:clamp(1.25rem,2.2vw,1.8rem);letter-spacing:-.035em;margin-bottom:.65rem}
+main h3,main h4{letter-spacing:-.02em}
+.muted,.profile-detail-note,#profileCount,#profilePager{color:var(--hint)}
+.error{color:var(--danger)}
+label,legend,summary{color:var(--fg)}
+summary{cursor:pointer}
+fieldset{border-color:var(--line)}
+input[type=text],input[type=search],input[type=number],select,textarea{background:#0b1725;border:1px solid #40586e;color:var(--fg);border-radius:7px;padding:.48rem .52rem;max-width:100%}
+input::placeholder,textarea::placeholder{color:#93adbe}
+input[type=checkbox]{accent-color:#55c7aa}
+button{background:var(--aqua);color:#0c2b29;font-weight:650;box-shadow:none}
+button:hover{background:#a5fbdc;color:#0c2b29}
+button.secondary{background:#172e40;border-color:#466179;color:#dcf6f3}
+button.secondary:hover{background:#21465a;color:white}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline-color:var(--violet)}
+a{color:#9ceddf}
+td,th{border-bottom-color:#304456}
+th{background:#1c3145;color:#e2f0f7}
+tbody tr:nth-child(even){background:#142337}
+tbody tr:hover{background:#1b3045}
+.upload-panel{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1rem;align-items:center;background:radial-gradient(ellipse at 0% 65%,#1b3f49,transparent 68%),#112637;border:1px dashed #527e86;border-radius:12px;padding:clamp(.9rem,2.2vw,1.35rem);margin:.65rem 0}
+.upload-panel.dragging{border-color:var(--aqua);box-shadow:0 0 0 3px #7cead63f}
+.upload-panel label{font-size:1.08rem;margin:0}
+.upload-panel p{font-size:.9rem;margin:.25rem 0 .7rem;color:#c2d7e2}
+.upload-glyph{display:grid;place-items:center;width:clamp(2.6rem,6vw,4rem);height:clamp(2.6rem,6vw,4rem);border-radius:12px;background:#224857;border:1px solid #508080;color:#a4ffdf;font-size:1.65rem;line-height:1}
+#file{font-size:.86rem;color:#c5d8e6}
+#file::file-selector-button{cursor:pointer;border:1px solid #507786;border-radius:6px;background:#184353;color:#e1fbf5;padding:.43rem .58rem;margin-right:.55rem;font-weight:650}
+#status:not(:empty){padding:.45rem .65rem;border-left:3px solid var(--aqua);background:#102d38}
+.profile-heading,.profile-pane,.profile-relation,.profile-kpi,.quality-dashboard,.quick-replace,.scatter-card{border-color:var(--line)}
+.profile-pane,.quick-replace,#reviewInCleaning,#cleanComparison{background:#122236;color:var(--fg)}
+.profile-kpi,.profile-stats div,.profile-type{background:#1b3045;color:#e3f1f8}
+.profile-kpi span,.profile-stats dt{color:#abc5d7}
+.profile-catalog button,.chart-row button{color:#9cebdc}
+.profile-catalog tr.active td{background:#22413f}
+.profile-catalog tr.active td:first-child{box-shadow:inset 3px 0 var(--aqua)}
+#qualityVerdict{background:#1a2b3b!important}
+.quality-dashboard{background:#0d1c2c;color:var(--fg)}
+.visual-card,.visual-card:disabled{background:#182d42;border-color:#3c566e;color:#e3f2f7}
+.visual-card:hover,.visual-card[aria-pressed=true]{background:#224d4a;color:#d0fff1}
+.chart-track{background:#21384c}
+.chart-fill{background:#63cdb7}
+.chart-fill.previous{background:#a69ae9}
+#replaceFeedback{color:#a0e0cc}
+dialog{background:#132438;color:var(--fg);border-color:#456477}
+dialog::backdrop{background:#070d19c9;backdrop-filter:blur(4px)}
+.import-actions,#importTable{border-color:#3b5265}
+#importTable tr:nth-child(even),#importTable tbody tr:nth-child(even){background:#172b41}
+#importTable th:first-child,#importTable td:first-child,#pythonStatus{background:#20374d;color:#ecf8ff}
+details[open]>summary{color:#a2ecd9}
+@media(max-width:850px){.app-workspace{grid-template-columns:minmax(0,1fr);padding-inline:.75rem;gap:.6rem}.flow-rail{top:0}.workflow-links{padding:.35rem .5rem;background:#101e2ef5;overflow:auto}.workflow-links h2{display:none}#flowTrack{flex-direction:row;width:max-content}#flowTrack #flowIndicator{width:0}#flowTrack a,#flowTrack .locked{height:39px;font-size:.8rem}#flowTrack #flowIndicator{height:39px}main section{scroll-margin-top:3.8rem}}
+@media(max-width:450px){.upload-panel{grid-template-columns:minmax(0,1fr)}.upload-glyph{display:none}}
+@media(prefers-reduced-motion:reduce){#flowTrack #flowIndicator{transition:none}}
 </style><header><h1>Minería de datos</h1><p>Prepara tu archivo, aplica una técnica y documenta la decisión.</p></header>
-<main><nav aria-label="Etapas disponibles" class="workflow-links"><a href="#file">1. Importar</a><a id="jumpClean" href="#cleanStep" hidden>2. Limpiar</a><a id="jumpPrepare" href="#prepare" hidden>3. Preparar</a><a id="jumpMine" href="#mining" hidden>4. Minería</a><a id="jumpEvaluate" href="#evaluation" hidden>5. Evaluar</a><a id="jumpDecide" href="#action" hidden>6. Decidir</a></nav>
+<div class="app-workspace">
+<aside class="flow-rail">
+<nav aria-label="Etapas del análisis" class="workflow-links" id="workflowNav">
+<h2>Flujo de análisis</h2>
+<ol id="flowTrack">
+<li id="flowIndicator" aria-hidden="true"></li>
+<li><a href="#startStep" data-step="1" aria-current="step"><i>1</i>Importar y explorar</a></li>
+<li><a id="jumpClean" href="#cleanStep" data-step="2" hidden><i>2</i>Limpiar</a><span class="locked"><i>2</i>Limpiar</span></li>
+<li><a id="jumpPrepare" href="#prepare" data-step="3" hidden><i>3</i>Preparar</a><span class="locked"><i>3</i>Preparar</span></li>
+<li><a id="jumpMine" href="#mining" data-step="4" hidden><i>4</i>Modelar y minar</a><span class="locked"><i>4</i>Modelar y minar</span></li>
+<li><a id="jumpEvaluate" href="#evaluation" data-step="5" hidden><i>5</i>Evaluar</a><span class="locked"><i>5</i>Evaluar</span></li>
+<li><a id="jumpDecide" href="#action" data-step="6" hidden><i>6</i>Decidir</a><span class="locked"><i>6</i>Decidir</span></li>
+</ol>
+</nav>
+</aside>
+<main id="workContent">
+
 <section>
-<h2>1. Importar, comprender y delimitar el problema</h2>
-<h3>1.1. Importar y revisar</h3>
-<label for="file">CSV, TSV o JSON</label><input id="file" type="file" accept=".csv,.tsv,.txt,.json">
-<button id="example">Cargar ejemplo</button>
+<h2 id="startStep">Importar, comprender y delimitar el problema</h2>
+<h3>Importar y revisar</h3>
+<div id="uploadPanel" class="upload-panel"><span class="upload-glyph" aria-hidden="true">↑</span><div><label for="file">Cargar archivo de datos</label><p>Arrastra un CSV, TSV o JSON aquí, o elige un archivo.</p><input id="file" type="file" aria-label="CSV, TSV o JSON" accept=".csv,.tsv,.txt,.json"></div></div>
+<button id="example" type="button" class="secondary">Cargar ejemplo</button>
 <label for="separator">Separador del archivo</label>
 <select id="separator"><option value="">Detectar automáticamente</option><option value=",">Coma</option><option value=";">Punto y coma</option><option value="tab">Tabulación</option></select>
 <p class="muted">Para Excel o SQL, exporta los datos a CSV. El procesamiento ocurre en este navegador.</p>
@@ -273,8 +363,11 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,su
 <option value="keep">Conservar vacíos</option><option value="median">Mediana · numéricos</option>
 <option value="mean">Media · numéricos</option><option value="mode">Moda · valor más frecuente</option>
 <option value="constant">Valor fijo</option>
+<option value="forward">Usar el dato anterior</option><option value="backward">Usar el dato siguiente</option>
 </select>
 <div id="fillConstantField" hidden><label for="fillConstant">Valor fijo</label><input id="fillConstant" type="text"></div>
+<div id="fillOrderField" hidden><label for="fillGroup">Mantener el relleno dentro de la misma entidad (opcional)</label><select id="fillGroup"></select>
+<p class="muted">Se usa el orden del archivo. Ordena primero los registros. Si eliges una entidad, el relleno solo toma valores de esa misma entidad.</p></div>
 <p class="muted">Para evaluar modelos, la imputación numérica se calcula con el conjunto de entrenamiento. El relleno elegido aquí se usa en la vista y el CSV limpios.</p>
 </fieldset>
 <p id="imputationStatus" role="status"></p>
@@ -322,6 +415,29 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,su
 <button type="button" id="ruleAuditPrev" class="secondary">Anterior</button>
 <button type="button" id="ruleAuditNext" class="secondary">Siguiente</button>
 </div>
+
+<details class="quick-replace">
+<summary>Fechas, respuestas sí/no, claves y atípicos</summary>
+<fieldset><legend>Unificar fechas</legend>
+<label for="dateColumn">Columna con fechas</label><select id="dateColumn"></select>
+<label for="dateOrder">Formato de entrada</label><select id="dateOrder"><option value="dmy">Día, mes, año</option><option value="mdy">Mes, día, año</option><option value="ymd">Año, mes, día</option></select>
+<p class="muted">Las fechas válidas salen como AAAA-MM-DD. Las fechas que no coinciden con el formato elegido se conservan para revisión.</p>
+</fieldset>
+<fieldset><legend>Unificar respuestas de dos valores</legend>
+<label for="booleanColumn">Columna con respuestas sí/no, verdadero/falso o 1/0</label><select id="booleanColumn"></select>
+<p class="muted">Los valores reconocidos se exportan como Sí o No. Otros textos quedan visibles para revisión.</p>
+</fieldset>
+<fieldset><legend>Resolver filas con la misma clave</legend>
+<p class="muted">Selecciona las columnas de la clave en «Formatos, unidades y validaciones de negocio».</p>
+<label for="keyPolicy">Qué hacer si la clave se repite</label><select id="keyPolicy"><option value="">Solo avisar</option><option value="first">Conservar la primera fila</option><option value="last">Conservar la última fila</option></select>
+</fieldset>
+<fieldset><legend>Tratar valores atípicos en una columna</legend>
+<label for="outlierColumn">Columna numérica</label><select id="outlierColumn"></select>
+<label for="outlierPolicy">Qué hacer con valores fuera de los límites IQR</label>
+<select id="outlierPolicy"><option value="">Solo mostrar en el diagnóstico</option><option value="clip">Recortar al límite más cercano</option><option value="clear">Dejar la celda vacía</option><option value="remove">Retirar la fila del CSV</option></select>
+<p class="muted">Este tratamiento se usa para el CSV. La evaluación del modelo usa los datos anteriores a este ajuste.</p>
+</fieldset>
+</details>
 
 <button id="apply">Aplicar limpieza</button>
 </section>
@@ -373,7 +489,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,su
 <button id="saveReport">Descargar informe</button>
 </section>
 
-</main>
+</main></div>
 <script>
 "use strict";
 const byId = id => document.getElementById(id);
@@ -512,19 +628,21 @@ function refresh() {
     column:column === "" || byId("find").value === "" ? -1 : Number(column), find:byId("find").value, replace:byId("replace").value
   });
   const config = readCleanRules();
+  const extra = readExtraRules(config);
   const changed = applyValueRules(output,config);
-  const imputation = fillMissing(changed.rows, readImputation());
+  const extended = applyExtraRules(changed.rows,extra);
+  const imputation = fillMissing(extended.rows, readImputation());
   configureCleanExport(imputation.rows,config);
   cleaned = imputation.rows;
-  prepareMining(projectRows(changed.rows,exportColumns),exportHeaders);
+  prepareMining(projectRows(extended.modelRows,exportColumns),exportHeaders);
   showQuality();
   showCleanOutcome(cleaned);
   showRuleAudit(config);
-  byId("imputationStatus").textContent = describeImputation(imputation)+" "+describeValueChanges(changed,config);
+  byId("imputationStatus").textContent = describeImputation(imputation)+" "+describeValueChanges(changed,config)+" "+extended.report;
   recordCleaning(config,counts);
   byId("download").disabled = false;
   byId("result").hidden = false;
-  byId("summary").textContent = original.rows.length + " filas de entrada · " + output.length + " filas en el resultado · " +
+  byId("summary").textContent = original.rows.length + " filas de entrada · " + cleaned.length + " filas en el resultado · " +
     counts.duplicates + " duplicadas y " + counts.empty + " vacías retiradas · " + counts.spaces + " celdas recortadas · " +
     counts.markers + " valores convertidos en vacíos · " + counts.replaced + " reemplazos.";
   byId("report").replaceChildren();
@@ -559,8 +677,8 @@ byId("example").onclick = () => {
   loadedFile = {name:"mantenimiento.csv",source:sampleMaintenance()};
   load();
 };
-byId("file").onchange = async event => {
-  const file = event.target.files[0];
+byId("file").onchange = event => importLocalFile(event.target.files[0]);
+async function importLocalFile(file) {
   if (!file) return;
   const ticket = ++sequence;
   try {
@@ -601,6 +719,7 @@ byId("confirmImport").onclick = () => {
   showUnderstanding();
   initializeCleanVisuals();
   initializeCleanRules();
+  initializeExtraRules();
   resetQuickReplace();
   pending = undefined;
   const filename = loadedFile.name;
@@ -1135,12 +1254,13 @@ function showIssuesPage() {
 function readImputation() {
   const selected = byId("fillColumn").value;
   return {method:byId("fillMethod").value||"keep",column:selected === "" ? null : Number(selected),
-    constant:byId("fillConstant").value.trim()};
+    constant:byId("fillConstant").value.trim(),group:selectIndex("fillGroup")};
 }
 
-function fillMissing(rows,{method,column,constant}) {
+function fillMissing(rows,{method,column,constant,group=null}) {
   const removed = {rows,filled:0,skipped:0};
   if (!rows.length || method === "keep") return removed;
+  if (method === "forward" || method === "backward") return fillInOrder(rows,method,column,group);
   if (method === "constant" && !constant) throw new Error("Escribe el valor fijo antes de aplicar la limpieza.");
   const replacements = new Map();
   let skipped = 0;
@@ -1181,6 +1301,7 @@ function initializeQuality() {
   byId("fillMethod").value = "keep";
   byId("fillConstant").value = "";
   byId("fillConstantField").hidden = true;
+  byId("fillOrderField").hidden = true;
   byId("imputationStatus").textContent = "";
   showQuality();
 }
@@ -1189,7 +1310,11 @@ byId("scanQuality").onclick = showQuality;
 byId("qualityKind").onchange = () => { qualityPage = 0; showIssuesPage(); };
 byId("qualityPrev").onclick = () => { qualityPage--; showIssuesPage(); };
 byId("qualityNext").onclick = () => { qualityPage++; showIssuesPage(); };
-byId("fillMethod").onchange = () => { byId("fillConstantField").hidden = byId("fillMethod").value !== "constant"; };
+byId("fillMethod").onchange = () => {
+  const method=byId("fillMethod").value;
+  byId("fillConstantField").hidden = method !== "constant";
+  byId("fillOrderField").hidden = method !== "forward" && method !== "backward";
+};
 let variableProfile = [], activeProfileIndex = 0, profilePage = 0;
 const profilePageSize = 12;
 
@@ -1854,14 +1979,16 @@ function renderRuleAudit() {
 }
 
 function showRuleAudit(rules) {
-  if (!rules.numeric.size && rules.unit===null && rules.range===null && rules.subtotal[0]===null && !rules.key.length) {
+  const extra=readExtraRules(rules);
+  if (!rules.numeric.size && rules.unit===null && rules.range===null && rules.subtotal[0]===null && !rules.key.length && extra.date===null && extra.boolean===null) {
     byId("ruleAudit").hidden=true;
     auditCount=0;
     return;
   }
   const result = checkBusinessRows(original.rows,rules,qualityRules().markers);
-  auditIssues=result.issues;
-  auditCount=result.count;
+  const additional=checkDateAndBoolean(original.rows,extra,qualityRules().markers);
+  auditIssues=result.issues.concat(additional.issues).slice(0,5000);
+  auditCount=result.count+additional.count;
   auditPage=0;
   renderRuleAudit();
 }
@@ -2139,6 +2266,192 @@ canvasScatter.onkeydown=event=>{
   selectMark(scatterSelected<0 ? (delta>0?0:size-1):(scatterSelected+delta+size)%size);
 };
 if(typeof ResizeObserver==="function") new ResizeObserver(paintScatter).observe(canvasScatter);
+function initializeExtraRules() {
+  for (const id of ["dateColumn","booleanColumn","outlierColumn","fillGroup"]) {
+    const select=byId(id);
+    select.replaceChildren();
+    element("option",id==="fillGroup"?"Usar todo el archivo":"Sin seleccionar",select).value="";
+    original.headers.forEach((name,index)=>element("option",name,select).value=index);
+    select.value="";
+  }
+  byId("keyPolicy").value=byId("outlierPolicy").value="";
+}
+
+function readExtraRules(base) {
+  const date=selectIndex("dateColumn"), boolean=selectIndex("booleanColumn");
+  const outlier=selectIndex("outlierColumn"), keyPolicy=byId("keyPolicy").value, outlierPolicy=byId("outlierPolicy").value;
+  if (date!==null && date===boolean) throw new Error("Elige columnas diferentes para fechas y respuestas sí/no.");
+  for (const index of [date,boolean].filter(value=>value!==null)) {
+    if (base.numeric.has(index)||base.categories.has(index)||base.unit===index)
+      throw new Error("Usa una sola conversión de datos por columna para fechas y respuestas sí/no.");
+  }
+  if (keyPolicy&&!base.key.length) throw new Error("Selecciona primero las columnas que forman la clave.");
+  if (outlierPolicy&&outlier===null) throw new Error("Selecciona la columna de valores atípicos.");
+  return {date,boolean,dateOrder:byId("dateOrder").value||"dmy",outlier,outlierPolicy,keyPolicy,key:base.key};
+}
+
+function isoDate(value,order) {
+  const match=value.trim().match(/^(\d{1,4})([-/.])(\d{1,2})\2(\d{1,4})$/);
+  if (!match) return null;
+  const [,a,,b,c]=match;
+  const parts=a.length===4 ? [a,b,c] : order==="mdy" ? [c,a,b] : order==="dmy" ? [c,b,a] : [];
+  if (parts.length!==3||parts[0].length!==4||parts[1].length>2||parts[2].length>2) return null;
+  const [year,month,day]=parts.map(Number);
+  if (year<1||month<1||month>12||day<1) return null;
+  const leap=year%4===0&&(year%100!==0||year%400===0);
+  const days=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31];
+  return day<=days[month-1] ? parts.map((part,i)=>part.padStart(i===0?4:2,"0")).join("-") : null;
+}
+
+function booleanValue(value) {
+  const text=value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  if (["si","yes","true","verdadero","1"].includes(text)) return "Sí";
+  if (["no","false","falso","0"].includes(text)) return "No";
+  return null;
+}
+
+function keepKeyRows(rows,key,strategy) {
+  if (!strategy) return rows;
+  const chosen=new Map();
+  rows.forEach((row,index)=>{
+    if (key.some(column=>!row[column].trim())) return;
+    const signature=JSON.stringify(key.map(column=>row[column].trim()));
+    if (strategy==="last"||!chosen.has(signature)) chosen.set(signature,index);
+  });
+  const kept=new Set(chosen.values());
+  return rows.filter((row,index)=>key.some(column=>!row[column].trim())||kept.has(index));
+}
+
+function applyExtraRules(rows,config) {
+  let dates=0, booleans=0, outliers=0;
+  const transformed=rows.map(row=>{
+    if (config.date===null&&config.boolean===null) return row;
+    const next=[...row];
+    for (const [column,convert] of [
+      [config.date,value=>isoDate(value,config.dateOrder)],
+      [config.boolean,booleanValue]
+    ]) {
+      if (column===null||!row[column].trim()) continue;
+      const value=convert(row[column]);
+      if (value!==null&&value!==row[column]) {
+        next[column]=value;
+        if (column===config.date) dates++; else booleans++;
+      }
+    }
+    return next;
+  });
+  const modelRows=keepKeyRows(transformed,config.key,config.keyPolicy);
+  let cleanedRows=modelRows;
+  if (config.outlierPolicy) {
+    const column=config.outlier;
+    const values=sortedNumbers(modelRows.map(row=>row[column]).filter(numeric));
+    if (values.length<4) throw new Error("Para tratar atípicos se necesitan al menos cuatro valores numéricos.");
+    const q1=quantile(values,.25),q3=quantile(values,.75),spread=q3-q1;
+    const low=q1-1.5*spread,high=q3+1.5*spread;
+    cleanedRows=modelRows.flatMap(row=>{
+      if (!numeric(row[column])) return [row];
+      const value=asNumber(row[column]);
+      if (value>=low&&value<=high) return [row];
+      outliers++;
+      if (config.outlierPolicy==="remove") return [];
+      const changed=[...row];
+      changed[column]=config.outlierPolicy==="clear"?"":String(Math.min(high,Math.max(low,value)));
+      return [changed];
+    });
+  }
+  const report=`Fechas normalizadas: ${dates} · Respuestas sí/no: ${booleans} · Conflictos de clave retirados: ${rows.length-modelRows.length} · Atípicos tratados: ${outliers}.`;
+  return {rows:cleanedRows,modelRows,report};
+}
+
+function checkDateAndBoolean(rows,config,markers) {
+  let count=0;
+  const issues=[];
+  rows.forEach((row,index)=>{
+    for (const [column,parse,description] of [
+      [config.date,value=>isoDate(value,config.dateOrder),"Fecha inválida para el formato elegido."],
+      [config.boolean,booleanValue,"Respuesta sí/no no reconocida."]
+    ]) {
+      if (column===null||isBlankValue(row[column],markers)||parse(row[column])!==null) continue;
+      count++;
+      if (issues.length<5000) issues.push({row:index,fields:[column],description});
+    }
+  });
+  return {count,issues};
+}
+
+function fillInOrder(rows,method,column,group) {
+  const last=new Map(), backward=method==="backward";
+  const output=Array(rows.length);
+  let filled=0;
+  for (let index=0;index<rows.length;index++) {
+    const i=backward?rows.length-index-1:index;
+    const row=rows[i];
+    const key=group===null?"all":row[group].trim();
+    if (!key) {output[i]=row;continue;}
+    if (!last.has(key)) last.set(key,new Map());
+    const known=last.get(key);
+    output[i]=row.map((value,j)=>{
+      if (j===group||(column!==null&&j!==column)) return value;
+      if (value.trim()) {known.set(j,value);return value;}
+      if (!known.has(j)) return value;
+      filled++;
+      return known.get(j);
+    });
+  }
+  return {rows:output,filled,skipped:0};
+}
+if (typeof window !== "undefined") {
+  const uploadPanel=byId("uploadPanel");
+  for (const type of ["dragenter","dragover"]) uploadPanel.addEventListener(type,event=>{
+    if (!Array.from(event.dataTransfer.types).includes("Files")) return;
+    event.preventDefault();
+    uploadPanel.classList.add("dragging");
+  });
+  uploadPanel.addEventListener("dragleave",event=>{
+    if (!uploadPanel.contains(event.relatedTarget)) uploadPanel.classList.remove("dragging");
+  });
+  uploadPanel.addEventListener("drop",event=>{
+    event.preventDefault();
+    uploadPanel.classList.remove("dragging");
+    importLocalFile(event.dataTransfer.files[0]);
+  });
+  const stepLinks=[...byId("flowTrack").querySelectorAll("a[data-step]")];
+  const indicator=byId("flowIndicator");
+  let activeStep=stepLinks[0], frameScheduled=false;
+  function markStep(link) {
+    activeStep?.removeAttribute("aria-current");
+    activeStep=link;
+    activeStep.setAttribute("aria-current","step");
+    const item=link.parentElement;
+    indicator.style.width=item.offsetWidth+"px";
+    indicator.style.transform=`translate(${item.offsetLeft}px,${item.offsetTop}px)`;
+  }
+  function syncStep() {
+    frameScheduled=false;
+    let current=stepLinks[0];
+    const threshold=window.innerWidth<=850 ? 120 : 150;
+    for (const link of stepLinks) {
+      const section=document.querySelector(link.getAttribute("href"));
+      if (!link.hidden && section && section.getBoundingClientRect().top<=threshold) current=link;
+    }
+    if (current!==activeStep) markStep(current);
+  }
+  window.addEventListener("scroll",()=>{
+    if (!frameScheduled) {frameScheduled=true;requestAnimationFrame(syncStep);}
+  },{passive:true});
+  window.addEventListener("resize",()=>markStep(activeStep));
+  stepLinks.forEach(link=>link.addEventListener("click",()=>markStep(link)));
+  markStep(activeStep);
+  const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
+  if (!reduced.matches && typeof IntersectionObserver==="function") {
+    const reveal=new IntersectionObserver(entries=>entries.forEach(({target,isIntersecting})=>{
+      if (!isIntersecting) return;
+      reveal.unobserve(target);
+      if (!reduced.matches) animatePanel(target);
+    }),{threshold:.08});
+    document.querySelectorAll("#workContent>section").forEach(section=>reveal.observe(section));
+  }
+}
 
 </script>
 </html>
