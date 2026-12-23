@@ -28,8 +28,30 @@ dialog::backdrop{background:#102721aa}
 #importTable th{position:sticky;top:0}
 #importRange{margin:0 auto 0 0}button:disabled{opacity:.55;cursor:default}.secondary{background:white;color:#195f4c;border:1px solid #81948c}.secondary:hover{background:#eef3ed}
 </style>
-<style>#importTable table{min-width:max-content}#importTable td,#importTable th{min-width:8rem}#importTable td:first-child,#importTable th:first-child{position:sticky;left:0;min-width:4rem;background:#eef3ed}#importTable th:first-child{z-index:2}</style><header><h1>Minería de datos</h1><p>Prepara tu archivo, aplica una técnica y documenta la decisión.</p></header>
-<main>
+<style>#importTable table{min-width:max-content}#importTable td,#importTable th{min-width:8rem}#importTable td:first-child,#importTable th:first-child{position:sticky;left:0;min-width:4rem;background:#eef3ed}#importTable th:first-child{z-index:2}</style><style>.quality-dashboard{background:#f3f7f4;border:1px solid #d5ded5;border-radius:12px;padding:1rem;margin-bottom:1rem}
+.quality-dashboard h4{margin:.7rem 0 .45rem}
+.visual-cards,.visual-grid{display:grid;gap:.65rem;margin:.6rem 0 1rem}
+.visual-cards{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.visual-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.visual-card{background:#fff;color:#183831;border:1px solid #adbdaf;text-align:left;margin:0;padding:.65rem .8rem;min-height:4.7rem}
+.visual-card:hover,.visual-card[aria-pressed=true]{background:#deede5;color:#183831}
+.visual-card strong{display:block;font-size:1.35rem;line-height:1.2}
+.visual-card:disabled{opacity:1;color:#48615a}
+.chart-list{display:grid;gap:.37rem;margin:.55rem 0;padding:0;list-style:none}
+.chart-row{display:grid;grid-template-columns:minmax(5rem,1fr) minmax(3rem,1fr) auto;gap:.4rem;align-items:center;font-size:.88rem}
+.chart-label{overflow-wrap:anywhere}
+.chart-track{height:.75rem;background:#dce7dd;border-radius:4px;overflow:hidden}
+.chart-fill{height:100%;background:#2b755e;display:block}
+.chart-fill.previous{background:#546d80}
+.chart-row button{margin:0;background:none;color:#275848;text-align:left;padding:0;text-decoration:underline}
+#reviewInCleaning,#cleanComparison{background:#fff;border:1px solid #d5ded5;border-radius:8px;padding:.7rem;margin:.8rem 0}
+#chartColumn{max-width:min(100%,27rem)}
+.workflow-links{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 1rem}
+.workflow-links a{color:#195f4c;background:#fff;border:1px solid #aabeb2;padding:.3rem .65rem;border-radius:8px}
+.workflow-links a:hover{background:#deede5}
+.workflow-links a[hidden]{display:none}
+</style><header><h1>Minería de datos</h1><p>Prepara tu archivo, aplica una técnica y documenta la decisión.</p></header>
+<main><nav aria-label="Etapas disponibles" class="workflow-links"><a href="#file">1. Importar</a><a id="jumpClean" href="#cleanStep" hidden>2. Limpiar</a><a id="jumpPrepare" href="#prepare" hidden>3. Preparar</a><a id="jumpMine" href="#mining" hidden>4. Minería</a><a id="jumpEvaluate" href="#evaluation" hidden>5. Evaluar</a><a id="jumpDecide" href="#action" hidden>6. Decidir</a></nav>
 <section>
 <h2>1. Importar, comprender y delimitar el problema</h2>
 <h3>1.1. Importar y revisar</h3>
@@ -97,22 +119,52 @@ dialog::backdrop{background:#102721aa}
 <input id="initialDecision" type="text" size="54" placeholder="Qué repuestos planificar en conjunto">
 <label for="success">Criterio de éxito</label>
 <input id="success" type="text" size="54" placeholder="El patrón también se observa en un período posterior">
+<p><a href="#cleanStep">Continuar a la limpieza de datos</a></p>
 </section>
 
 <section id="settings" hidden>
-<h2>2. Limpiar los datos</h2>
-<fieldset><legend>Elige qué aplicar</legend>
+<h2 id="cleanStep">2. Limpiar los datos</h2><div class="quality-dashboard" aria-labelledby="cleanOverviewTitle">
+<h3 id="cleanOverviewTitle">¿Qué conviene revisar?</h3>
+<div id="visualCards" class="visual-cards"></div>
+<div id="reviewInCleaning" hidden>
+<h4>Filas que requieren revisión</h4>
+<div id="reviewTable"></div>
+<p id="reviewCounter"></p>
+<button type="button" id="reviewPrev" class="secondary">Anterior</button>
+<button type="button" id="reviewNext" class="secondary">Siguiente</button>
+<div id="reviewRowDetail" hidden></div>
+</div>
+<div class="visual-grid">
+<div>
+<h4>Columnas con más celdas faltantes</h4>
+<div id="missingBars"></div>
+</div>
+<div>
+<h4>Distribución por columna</h4>
+<label for="chartColumn">Columna para visualizar</label><select id="chartColumn"></select>
+<div id="distributionBars"></div>
+</div>
+</div>
+<details><summary>Ver diagnóstico por columna</summary><div id="qualityColumnTable"></div></details>
+<div id="cleanComparison" hidden>
+<h4>Antes y después de la limpieza</h4>
+<div id="compareBars"></div>
+<a href="#result">Ver la tabla limpia y descargar el CSV</a>
+</div>
+</div>
+
+<h3>Elegir correcciones</h3><fieldset><legend>Reglas básicas</legend>
 <label><input id="trim" type="checkbox" checked> Quitar espacios al inicio y al final</label>
 <label><input id="duplicates" type="checkbox" checked> Eliminar filas idénticas</label>
 <label><input id="empty" type="checkbox" checked> Eliminar filas vacías</label>
 </fieldset>
 <label for="markers">Textos que quieres convertir en celdas vacías</label>
 <input id="markers" type="text" value="N/A, NULL, NaN" placeholder="Ej. N/A, NULL, sin dato">
-<fieldset><legend>Reemplazo exacto en una columna (opcional)</legend>
+<details><summary>Reemplazar un valor específico</summary><fieldset><legend>Reemplazo exacto por columna</legend>
 <label for="column">Columna</label><select id="column"></select>
 <label for="find">Valor a buscar</label><input id="find" type="text">
 <label for="replace">Valor nuevo</label><input id="replace" type="text">
-</fieldset>
+</fieldset></details>
 
 <fieldset><legend>Completar celdas faltantes al exportar el CSV</legend>
 <label for="fillColumn">Columna</label><select id="fillColumn"></select>
@@ -318,6 +370,7 @@ function refresh() {
   cleaned = imputation.rows;
   prepareMining(output);
   showQuality();
+  showCleanOutcome(cleaned);
   byId("imputationStatus").textContent = describeImputation(imputation);
   byId("download").disabled = false;
   byId("result").hidden = false;
@@ -396,6 +449,7 @@ byId("confirmImport").onclick = () => {
   resetMining();
   initializeQuality();
   showUnderstanding();
+  initializeCleanVisuals();
   pending = undefined;
   const filename = loadedFile.name;
   loadedFile = undefined;
@@ -410,9 +464,9 @@ byId("confirmImport").onclick = () => {
   byId("importPreview").close();
 };
 byId("apply").onclick = () => {
-  try { refresh(); } catch (error) { byId("imputationStatus").textContent = error.message; }
+  try { refresh(); byId("cleanComparison").scrollIntoView?.({block:"start",behavior:"smooth"}); } catch (error) { byId("imputationStatus").textContent = error.message; }
 };
-byId("settings").oninput = event => { if (event.target.id === "qualityKind") return; byId("download").disabled = true; resetMining(); };
+byId("settings").oninput = event => { if (["qualityKind","chartColumn"].includes(event.target.id)) return; byId("download").disabled = true; resetMining(); clearCleanOutcome(); };
 function csv(headers,rows) {
   return [headers,...rows].map(row => row.map(value => {
     const safe = /^[\s]*[=+@-]/.test(value) && !/^[+-]\d+(?:[.,]\d+)?(?:e[+-]?\d+)?$/i.test(value) ? "'" + value : value;
@@ -625,11 +679,13 @@ function supervise(parent, indices, mode) {
 let data, executedQuestion, executedTechnique, executedContext;
 
 function clearEvaluation() {
+  byId("jumpEvaluate").hidden = byId("jumpDecide").hidden = true;
   byId("evaluation").hidden = byId("action").hidden = true;
   byId("miningResults").replaceChildren();
 }
 
 function resetMining() {
+  byId("jumpPrepare").hidden = byId("jumpMine").hidden = true;
   byId("prepare").hidden = byId("mining").hidden = true;
   clearEvaluation();
 }
@@ -670,6 +726,7 @@ function prepareMining(rows) {
   fillColumnSelect("splitGroup");
   if (headers[0] === "Orden" && byId("splitGroup").value === "") byId("splitGroup").value = "0";
   byId("prepare").hidden = byId("mining").hidden = false;
+  byId("jumpPrepare").hidden = byId("jumpMine").hidden = false;
   configureTechnique();
 }
 
@@ -795,6 +852,7 @@ byId("runMining").onclick = () => {
     executedContext = [byId("unit").value,byId("initialDecision").value,byId("success").value];
     executedTechnique = byId("mode").selectedOptions[0].textContent;
     byId("evaluation").hidden = byId("action").hidden = false;
+    byId("jumpEvaluate").hidden = byId("jumpDecide").hidden = false;
   } catch (exception) { error.textContent = exception.message; }
 };
 
@@ -824,7 +882,7 @@ function scanIssues(rows, rules) {
   const record = (key,row,column,detail,originalIndex = null) => {
     const issue = report[key];
     issue.count++;
-    if (issue.details.length < issueLimit || key === "duplicate" || key === "outlier") {
+    if (rules.capture !== false && (issue.details.length < issueLimit || key === "duplicate" || key === "outlier")) {
       issue.details.push({row,column,detail,originalIndex});
     }
   };
@@ -1153,6 +1211,206 @@ byId("pythonCheck").onclick = () => {
   } catch { finish(null); }
   finally { setTimeout(()=>URL.revokeObjectURL(url),1000); }
 };
+let selectedReview = "", reviewPage = 0, comparedRows;
+const reviewSize = 15;
+
+function drawBars(container, entries, numberType) {
+  container.replaceChildren();
+  if (!entries.length) { element("p","No hay valores para mostrar.",container); return; }
+  const max = Math.max(1,...entries.map(entry=>entry.count));
+  const list = element("ul","",container);
+  list.className = "chart-list";
+  entries.forEach(entry => {
+    const row = element("li","",list);
+    row.className = "chart-row";
+    if (entry.action) {
+      const link = element("button",entry.label,row);
+      link.type = "button";
+      link.onclick = entry.action;
+    } else element("span",entry.label,row).className = "chart-label";
+    const track = element("span","",row);
+    track.className = "chart-track";
+    track.setAttribute("aria-hidden","true");
+    const bar = element("span","",track);
+    bar.className = "chart-fill"+(entry.previous ? " previous" : "");
+    bar.style.width = (100*entry.count/max)+"%";
+    element("span",numberType ? format(entry.count)+" "+numberType : format(entry.count),row);
+  });
+}
+
+function qualityRules(capture = true) {
+  return {capture,trim:byId("trim").checked,markers:markerSet(byId("markers").value)};
+}
+
+function isBlankValue(value,markers) {
+  const trimmed = value.trim();
+  return !trimmed || markers.has(trimmed.toLowerCase());
+}
+
+function initializeCleanVisuals() {
+  byId("jumpClean").hidden = false;
+  comparedRows = undefined;
+  selectedReview = "";
+  byId("reviewInCleaning").hidden = true;
+  byId("cleanComparison").hidden = true;
+  const selector = byId("chartColumn");
+  selector.replaceChildren();
+  original.headers.forEach((header,index)=>element("option",header,selector).value = index);
+  const firstNumeric = original.headers.findIndex((_,index)=>original.rows
+    .some(row=>numeric(row[index].trim())) && original.rows.every(row=>!row[index].trim() || numeric(row[index].trim())));
+  selector.value = String(Math.max(0,firstNumeric));
+  renderCleanVisuals();
+}
+
+function renderCleanVisuals() {
+  if (!original || !qualityReport) return;
+  const cards = byId("visualCards");
+  cards.replaceChildren();
+  for (const key of ["missing","duplicate","outlier","blank","mixed"]) {
+    const button = element("button","",cards);
+    button.type = "button";
+    button.className = "visual-card";
+    button.disabled = !qualityReport[key].count;
+    button.setAttribute("aria-pressed",String(selectedReview===key));
+    element("strong",qualityReport[key].count,button);
+    element("span",issueNames[key],button);
+    button.onclick = () => openCleaningReview(key);
+  }
+  const markers = qualityRules().markers;
+  const outliers = Array(original.headers.length).fill(0);
+  qualityReport.outlier.details.forEach(problem => outliers[problem.column]++);
+  const stats = original.headers.map((label,index) => {
+    const before = original.rows.reduce((total,row)=>total+Number(isBlankValue(row[index],markers)),0);
+    const after = comparedRows?.reduce((total,row)=>total+Number(!row[index].trim()),0);
+    return {label,index,before,after,outliers:outliers[index]};
+  });
+  const missing = stats.filter(column=>column.before).sort((a,b)=>b.before-a.before).slice(0,8);
+  drawBars(byId("missingBars"),missing.map(column=>({label:column.label,count:column.before,action:()=>{
+    byId("chartColumn").value=String(column.index);
+    renderDistribution();
+  }})),"celdas");
+  const columnTable = byId("qualityColumnTable");
+  columnTable.replaceChildren();
+  table(columnTable,["Columna","Faltantes antes",...(comparedRows ? ["Faltantes después"] : []),"Atípicos antes"],
+    stats.map(column=>[column.label,column.before,...(comparedRows ? [column.after] : []),column.outliers]));
+  renderDistribution();
+}
+
+function renderDistribution() {
+  const index = Number(byId("chartColumn").value);
+  const markers = qualityRules().markers;
+  const before = original.rows.map(row=>row[index].trim()).filter(value=>!isBlankValue(value,markers));
+  const after = comparedRows?.map(row=>row[index].trim()).filter(Boolean);
+  const label = original.headers[index];
+  const suggestNumeric = before.length && before.every(numeric) && (!after || after.every(numeric));
+  const entries = [];
+  if (suggestNumeric) {
+    const all = before.concat(after||[]).map(asNumber);
+    const min = all.reduce((a,b)=>Math.min(a,b)), max = all.reduce((a,b)=>Math.max(a,b));
+    const scale = Math.max(Math.abs(min),Math.abs(max),1);
+    const width = (max/scale-min/scale)/8;
+    if (!width) {
+      entries.push({label:format(min), count:before.length});
+      if (after) entries.push({label:"Después · "+format(min),count:after.length});
+    } else {
+      const bucket = value => Math.max(0,Math.min(7,Math.floor((asNumber(value)/scale-min/scale)/width)));
+      const series = values => {
+        const counts = Array(8).fill(0);
+        values.forEach(value=>counts[bucket(value)]++);
+        return counts;
+      };
+      const previous = series(before), following = after && series(after);
+      previous.forEach((count,i)=>{
+        const interval = format(i === 0 ? min : (min/scale+i*width)*scale)+" a "+format(i === 7 ? max : (min/scale+(i+1)*width)*scale);
+        entries.push({label:(after ? "Antes · " : "")+interval,count,previous:!!after});
+        if (following) entries.push({label:"Después · "+interval,count:following[i]});
+      });
+    }
+  } else {
+    const first = new Map(frequencies(before)), next = new Map(frequencies(after||[]));
+    const top = [...new Set([...first.keys(),...next.keys()])].sort((a,b)=>
+      Math.max(next.get(b)||0,first.get(b)||0)-Math.max(next.get(a)||0,first.get(a)||0)).slice(0,8);
+    top.forEach(value=>{
+      entries.push({label:(after ? "Antes · " : "")+value,count:first.get(value)||0,previous:!!after});
+      if (after) entries.push({label:"Después · "+value,count:next.get(value)||0});
+    });
+  }
+  const chart = byId("distributionBars");
+  chart.setAttribute("aria-label","Distribución de "+label);
+  drawBars(chart,entries,"valores");
+}
+
+function openCleaningReview(key) {
+  selectedReview = key;
+  reviewPage = 0;
+  renderCleanVisuals();
+  renderReview();
+  byId("reviewInCleaning").scrollIntoView?.({block:"nearest"});
+}
+
+function renderReview() {
+  if (!selectedReview) return;
+  const review = byId("reviewInCleaning"), detail = byId("reviewRowDetail");
+  review.hidden = false;
+  detail.hidden = true;
+  const issue = qualityReport[selectedReview];
+  const start = reviewPage*reviewSize, end = Math.min(start+reviewSize,issue.details.length);
+  const container = byId("reviewTable");
+  container.replaceChildren();
+  const heading = element("h5",issueNames[selectedReview],container);
+  heading.style.margin = "0 0 .4rem";
+  const grid = element("table","",element("div","",container));
+  grid.parentElement.className = "scroll";
+  const head = grid.createTHead().insertRow();
+  ["Fila","Columna","Valor","Detalle","Registro"].forEach(name=>element("th",name,head).scope="col");
+  const body = grid.createTBody();
+  for (const problem of issue.details.slice(start,end)) {
+    const line = body.insertRow();
+    const {row,column,originalIndex} = problem;
+    const cells = [row+1,column === null ? "Fila completa" : original.headers[column],
+      column === null ? "—" : original.rows[row][column].trim() ? original.rows[row][column] : "(vacío)",problem.detail];
+    cells.forEach(value=>element("td",value,line));
+    const button = element("button",originalIndex === null ? "Ver fila" : "Comparar filas",element("td","",line));
+    button.type = "button";
+    button.onclick = () => {
+      detail.replaceChildren();
+      detail.hidden = false;
+      table(detail,["Columna","Fila "+(row+1),...(originalIndex === null ? [] : ["Fila original "+(originalIndex+1)])],
+        original.headers.map((name,i)=>[name,original.rows[row][i],...(originalIndex === null ? [] : [original.rows[originalIndex][i]])]));
+      detail.scrollIntoView?.({block:"nearest"});
+    };
+  }
+  byId("reviewCounter").textContent = issue.count ? "Casos "+(start+1)+"–"+end+" de "+format(issue.count) : "Sin casos de este tipo.";
+  byId("reviewPrev").disabled = !start;
+  byId("reviewNext").disabled = end === issue.details.length;
+}
+
+function showCleanOutcome(rows) {
+  comparedRows = rows;
+  renderCleanVisuals();
+  const after = rows.length ? scanIssues(rows,qualityRules(false)) : {};
+  const target = byId("compareBars");
+  target.replaceChildren();
+  for (const [key,title] of [["missing","Celdas faltantes"],["duplicate","Filas duplicadas"],["outlier","Atípicos por IQR"],["blank","Filas vacías"]]) {
+    element("h5",title,target).style.margin = ".6rem 0";
+    drawBars(element("div","",target),[
+      {label:"Antes",count:qualityReport[key].count,previous:true},{label:"Después",count:after[key]?.count||0}
+    ],"");
+  }
+  element("p","El rango intercuartílico se recalcula después de limpiar. Un cambio en el conteo de atípicos puede deberse al cambio en la distribución.",target).className="muted";
+  byId("cleanComparison").hidden = false;
+}
+
+function clearCleanOutcome() {
+  if (!comparedRows) return;
+  comparedRows = undefined;
+  byId("cleanComparison").hidden = true;
+  renderCleanVisuals();
+}
+
+byId("chartColumn").onchange = renderDistribution;
+byId("reviewPrev").onclick = () => { reviewPage--; renderReview(); };
+byId("reviewNext").onclick = () => { reviewPage++; renderReview(); };
 
 </script>
 </html>
