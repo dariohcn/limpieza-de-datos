@@ -31,7 +31,8 @@ dialog::backdrop{background:#102721aa}
 <header><h1>Minería de datos</h1><p>Prepara tu archivo, aplica una técnica y documenta la decisión.</p></header>
 <main>
 <section>
-<h2>1. Importar y revisar</h2>
+<h2>1. Importar, comprender y delimitar el problema</h2>
+<h3>1.1. Importar y revisar</h3>
 <label for="file">CSV, TSV o JSON</label><input id="file" type="file" accept=".csv,.tsv,.txt,.json">
 <button id="example">Cargar ejemplo</button>
 <label for="separator">Separador del archivo</label>
@@ -55,23 +56,19 @@ dialog::backdrop{background:#102721aa}
 </div>
 </div>
 </dialog>
-<section id="settings" hidden>
-<h2>2. Limpiar los datos</h2>
+<section id="understand" aria-label="Exploración y definición del problema" hidden>
+<h3>1.2. Explorar la base</h3>
+<p class="muted">El perfil usa los datos importados. Puedes revisar las filas señaladas antes de aplicar correcciones.</p>
+<div id="initialProfile"></div>
+<details>
+<summary>Examinar la relación entre dos columnas numéricas</summary>
+<label for="relationX">Primera columna</label><select id="relationX"></select>
+<label for="relationY">Segunda columna</label><select id="relationY"></select>
+<button id="compareColumns" type="button">Calcular correlación</button>
+<p id="relationResult" role="status"></p>
+</details>
+<h4 id="qualityHeading">Diagnóstico y filas con problemas</h4>
 <p id="qualityVerdict" role="status" style="border-left:4px solid currentColor;padding:.65rem .85rem;background:#f4f6f0;font-weight:650"></p>
-<a href="#qualityHeading">Ver los datos con problemas</a>
-<fieldset><legend>Elige qué aplicar</legend>
-<label><input id="trim" type="checkbox" checked> Quitar espacios al inicio y al final</label>
-<label><input id="duplicates" type="checkbox" checked> Eliminar filas idénticas</label>
-<label><input id="empty" type="checkbox" checked> Eliminar filas vacías</label>
-</fieldset>
-<label for="markers">Textos que quieres convertir en celdas vacías</label>
-<input id="markers" type="text" value="N/A, NULL, NaN" placeholder="Ej. N/A, NULL, sin dato">
-<fieldset><legend>Reemplazo exacto en una columna (opcional)</legend>
-<label for="column">Columna</label><select id="column"></select>
-<label for="find">Valor a buscar</label><input id="find" type="text">
-<label for="replace">Valor nuevo</label><input id="replace" type="text">
-</fieldset>
-<h3 id="qualityHeading">Diagnóstico y filas con problemas</h3>
 <p class="muted">Los atípicos se señalan con la regla de 1,5 veces el rango intercuartílico. Los valores detectados quedan disponibles para revisión.</p>
 <button id="scanQuality" type="button">Actualizar diagnóstico</button>
 <label for="qualityKind">Problema que quieres revisar</label>
@@ -85,6 +82,33 @@ dialog::backdrop{background:#102721aa}
 <p id="qualityPage" role="status"></p>
 <button id="qualityPrev" type="button">Anterior</button><button id="qualityNext" type="button">Siguiente</button>
 <div id="qualityDetail" hidden></div>
+
+<h3>1.3. Definir la pregunta, la decisión y el criterio de éxito</h3>
+<label for="unit">¿Qué representa una fila o unidad de análisis?</label>
+<input id="unit" type="text" size="54" placeholder="Una orden de trabajo">
+<label for="goal">Pregunta que quieres responder</label>
+<input id="goal" type="text" size="54" placeholder="¿Qué servicios suelen realizarse juntos?">
+<label for="initialDecision">Decisión que quieres apoyar</label>
+<input id="initialDecision" type="text" size="54" placeholder="Qué repuestos planificar en conjunto">
+<label for="success">Criterio de éxito</label>
+<input id="success" type="text" size="54" placeholder="El patrón también se observa en un período posterior">
+</section>
+
+<section id="settings" hidden>
+<h2>2. Limpiar los datos</h2>
+<fieldset><legend>Elige qué aplicar</legend>
+<label><input id="trim" type="checkbox" checked> Quitar espacios al inicio y al final</label>
+<label><input id="duplicates" type="checkbox" checked> Eliminar filas idénticas</label>
+<label><input id="empty" type="checkbox" checked> Eliminar filas vacías</label>
+</fieldset>
+<label for="markers">Textos que quieres convertir en celdas vacías</label>
+<input id="markers" type="text" value="N/A, NULL, NaN" placeholder="Ej. N/A, NULL, sin dato">
+<fieldset><legend>Reemplazo exacto en una columna (opcional)</legend>
+<label for="column">Columna</label><select id="column"></select>
+<label for="find">Valor a buscar</label><input id="find" type="text">
+<label for="replace">Valor nuevo</label><input id="replace" type="text">
+</fieldset>
+
 <fieldset><legend>Completar celdas faltantes al exportar el CSV</legend>
 <label for="fillColumn">Columna</label><select id="fillColumn"></select>
 <label for="fillMethod">Método</label>
@@ -108,8 +132,6 @@ dialog::backdrop{background:#102721aa}
 </section>
 <section id="prepare" hidden>
 <h2>3. Preparar el análisis</h2>
-<label for="goal">Pregunta que quieres responder</label>
-<input id="goal" type="text" size="55" placeholder="¿Qué servicios suelen realizarse juntos?">
 <div id="overview"></div>
 <label for="order">Separación de la muestra</label>
 <select id="order"><option value="random">Mezcla reproducible</option><option value="last">Reservar los últimos registros</option></select>
@@ -154,11 +176,14 @@ dialog::backdrop{background:#102721aa}
 "use strict";
 const byId = id => document.getElementById(id);
 const format = value => typeof value === "number" ? numberFormat.format(value) : String(value ?? "");
-function parseDelimited(source, selected) {
+function detectSeparator(source) {
   const header = source.match(/^(?:"(?:[^"]|"")*"|[^"\r\n])*/)?.[0] || "";
   const unquoted = header.replace(/"(?:[^"]|"")*"/g, "");
   const delimiters = ["\t", ";", ","].map(char => [char, unquoted.split(char).length]);
-  const delimiter = selected || (delimiters.sort((a,b) => b[1] - a[1])[0][1] > 1 ? delimiters[0][0] : ",");
+  return delimiters.sort((a,b) => b[1] - a[1])[0][1] > 1 ? delimiters[0][0] : ",";
+}
+
+function parseDelimited(source, delimiter = detectSeparator(source)) {
   const rows = [];
   let row = [], value = "", quoted = false, closed = false;
   for (let index = 0; index < source.length; index++) {
@@ -206,16 +231,28 @@ function table(parent, headers, rows) {
 
 let original, cleaned, pending, loadedFile, sequence = 0, importPage = 0;
 const pageSize = 25;
-function decodeFile(buffer) {
+function decodeFile(buffer, metadata = {}) {
   const bytes = new Uint8Array(buffer);
-  if (bytes[0] === 255 && bytes[1] === 254) return new TextDecoder("utf-16le").decode(bytes);
-  if (bytes[0] === 254 && bytes[1] === 255) return new TextDecoder("utf-16be").decode(bytes);
-  try { return new TextDecoder("utf-8",{fatal:true}).decode(bytes); }
-  catch { return new TextDecoder("windows-1252").decode(bytes); }
+  if (bytes[0] === 255 && bytes[1] === 254) {
+    metadata.encoding = "UTF-16 LE";
+    return new TextDecoder("utf-16le").decode(bytes);
+  }
+  if (bytes[0] === 254 && bytes[1] === 255) {
+    metadata.encoding = "UTF-16 BE";
+    return new TextDecoder("utf-16be").decode(bytes);
+  }
+  try {
+    const source = new TextDecoder("utf-8",{fatal:true}).decode(bytes);
+    metadata.encoding = "UTF-8";
+    return source;
+  } catch {
+    metadata.encoding = "Windows-1252";
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
 }
 function read(source,name,separator) {
   source = source.replace(/^\uFEFF/,"");
-  let headers, rows;
+  let headers, rows, delimiter;
   if (/\.json$/i.test(name)) {
     const records = JSON.parse(source);
     if (!Array.isArray(records) || records.some(row => !row || typeof row !== "object" || Array.isArray(row) ||
@@ -225,7 +262,8 @@ function read(source,name,separator) {
     headers = [...new Set(records.flatMap(Object.keys))];
     rows = records.map(row => headers.map(key => Object.hasOwn(row,key) ? format(row[key]) : ""));
   } else {
-    [headers,...rows] = parseDelimited(source,separator);
+    delimiter = separator || detectSeparator(source);
+    [headers,...rows] = parseDelimited(source,delimiter);
   }
   if (!headers?.length || !rows.length) throw new Error("El archivo debe tener encabezados y filas.");
   rows = rows.map(row => row.length === 1 && row[0] === "" ? Array(headers.length).fill("") : row);
@@ -240,7 +278,7 @@ function read(source,name,separator) {
     used.add(name);
     return name;
   });
-  return {headers,importHeaders,rows};
+  return {headers,importHeaders,rows,delimiter};
 }
 function clean(rows, rules) {
   const seen = new Set();
@@ -306,7 +344,9 @@ function load() {
     pending = read(loadedFile.source,loadedFile.name,separator === "tab" ? "\t" : separator);
     importPage = 0;
     showImportPage();
-    byId("importDescription").textContent = loadedFile.name + " · Confirma para importar estas filas y habilitar la limpieza.";
+    const separatorName = {",":"coma",";":"punto y coma","\t":"tabulación"}[pending.delimiter];
+    byId("importDescription").textContent = [loadedFile.name,loadedFile.encoding || "UTF-8",
+      separatorName ? "Separador: "+separatorName : "Formato JSON"].join(" · ");
     if (!byId("importPreview").open) byId("importPreview").showModal();
   } catch (error) {
     pending = undefined;
@@ -328,9 +368,10 @@ byId("file").onchange = async event => {
   const ticket = ++sequence;
   try {
     if (file.size > 12 * 1024 * 1024) throw new Error("El archivo supera 12 MB.");
-    const source = decodeFile(await file.arrayBuffer());
+    const metadata = {};
+    const source = decodeFile(await file.arrayBuffer(),metadata);
     if (ticket !== sequence) return;
-    loadedFile = {source,name:file.name};
+    loadedFile = {source,name:file.name,encoding:metadata.encoding};
     load();
   } catch (error) {
     if (ticket !== sequence) return;
@@ -358,6 +399,7 @@ byId("confirmImport").onclick = () => {
   original = pending;
   resetMining();
   initializeQuality();
+  showUnderstanding();
   pending = undefined;
   const filename = loadedFile.name;
   loadedFile = undefined;
@@ -584,7 +626,7 @@ function supervise(parent, indices, mode) {
   }
 }
 
-let data, executedQuestion, executedTechnique;
+let data, executedQuestion, executedTechnique, executedContext;
 
 function clearEvaluation() {
   byId("evaluation").hidden = byId("action").hidden = true;
@@ -754,6 +796,7 @@ byId("runMining").onclick = () => {
       else supervise(output,inputs,mode);
     }
     executedQuestion = byId("goal").value.trim();
+    executedContext = [byId("unit").value,byId("initialDecision").value,byId("success").value];
     executedTechnique = byId("mode").selectedOptions[0].textContent;
     byId("evaluation").hidden = byId("action").hidden = false;
   } catch (exception) { error.textContent = exception.message; }
@@ -762,6 +805,7 @@ byId("runMining").onclick = () => {
 byId("saveReport").onclick = () => {
   const evidence = byId("miningResults").innerText;
   const report = ["Informe de minería de datos","Pregunta: "+(executedQuestion||"Sin registrar"),
+    "Unidad de análisis: "+executedContext[0],"Decisión prevista: "+executedContext[1],"Criterio de éxito: "+executedContext[2],
     "Técnica: "+executedTechnique,"Filas limpias: "+cleaned.length,"Evaluación:\n"+evidence,
     "Decisión: "+byId("actionText").value,"Seguimiento: "+byId("follow").value].join("\n\n");
   const url = URL.createObjectURL(new Blob([report],{type:"text/plain;charset=utf-8"}));
@@ -924,6 +968,65 @@ byId("qualityKind").onchange = () => { qualityPage = 0; showIssuesPage(); };
 byId("qualityPrev").onclick = () => { qualityPage--; showIssuesPage(); };
 byId("qualityNext").onclick = () => { qualityPage++; showIssuesPage(); };
 byId("fillMethod").onchange = () => { byId("fillConstantField").hidden = byId("fillMethod").value !== "constant"; };
+function showUnderstanding() {
+  const profile = byId("initialProfile");
+  profile.replaceChildren();
+  const numericColumns = [];
+  const markers = markerSet(byId("markers").value);
+  const summary = original.headers.map((name,index) => {
+    const values = original.rows.map(row => row[index].trim())
+      .filter(value => value && !markers.has(value.toLowerCase()));
+    const frequenciesHere = frequencies(values);
+    const common = frequenciesHere.slice(0,3).map(([value,count]) => value+" ("+count+")").join(" · ");
+    const numbers = values.length && values.every(numeric) ? sortedNumbers(values) : null;
+    if (numbers) numericColumns.push({name,index});
+    const distribution = numbers ? [numbers[0],quantile(numbers,.25),quantile(numbers,.5),quantile(numbers,.75),numbers.at(-1)]
+      .map(format).join(" / ") : "—";
+    return [name,numbers ? "Numérico" : values.length ? "Texto o categoría" : "Vacía",original.rows.length-values.length,
+      frequenciesHere.length,distribution,common||"—"];
+  });
+  table(profile,["Columna","Tipo inferido","Faltantes","Distintos","Mín. / Q1 / mediana / Q3 / máx.","Más frecuentes"],summary);
+  for (const id of ["relationX","relationY"]) {
+    const select = byId(id);
+    const previous = select.value;
+    select.replaceChildren();
+    element("option","Elige una columna",select).value = "";
+    numericColumns.forEach(column => element("option",column.name,select).value = column.index);
+    if ([...select.options].some(option => option.value === previous)) select.value = previous;
+  }
+  byId("relationResult").textContent = "";
+  byId("understand").hidden = false;
+}
+
+function compareColumns() {
+  const result = byId("relationResult");
+  const x = byId("relationX").value, y = byId("relationY").value;
+  if (x === "" || y === "" || x === y) { result.textContent = "Elige dos columnas numéricas distintas."; return; }
+  const markers = markerSet(byId("markers").value);
+  const pairs = original.rows.map(row => [row[Number(x)].trim(),row[Number(y)].trim()])
+    .filter(pair => pair.every(value => numeric(value) && !markers.has(value.toLowerCase())))
+    .map(pair => pair.map(asNumber));
+  if (pairs.length < 3) { result.textContent = "Se necesitan al menos tres pares con valores numéricos."; return; }
+  const xValues = pairs.map(pair => pair[0]), yValues = pairs.map(pair => pair[1]);
+  const xScale = xValues.reduce((max,value)=>Math.max(max,Math.abs(value)),1);
+  const yScale = yValues.reduce((max,value)=>Math.max(max,Math.abs(value)),1);
+  const xMean = average(xValues.map(value=>value/xScale)), yMean = average(yValues.map(value=>value/yScale));
+  let covariance = 0, xx = 0, yy = 0;
+  for (const [a,b] of pairs) {
+    const dx = a/xScale-xMean, dy = b/yScale-yMean;
+    covariance += dx*dy;
+    xx += dx*dx;
+    yy += dy*dy;
+  }
+  const correlation = covariance/Math.sqrt(xx*yy);
+  result.textContent = Number.isFinite(correlation)
+    ? "Correlación de Pearson: "+format(Math.max(-1,Math.min(1,correlation)))+" · "+pairs.length+" pares válidos."
+    : "La correlación no está definida cuando una columna es constante.";
+}
+
+byId("compareColumns").onclick = compareColumns;
+byId("scanQuality").onclick = () => { showUnderstanding(); showQuality(); };
+for (const id of ["goal","unit","initialDecision","success"]) byId(id).oninput = clearEvaluation;
 
 </script>
 </html>
