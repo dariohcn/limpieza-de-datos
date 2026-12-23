@@ -63,12 +63,39 @@ dialog::backdrop{background:#102721aa}
 <label><input id="empty" type="checkbox" checked> Eliminar filas vacías</label>
 </fieldset>
 <label for="markers">Textos que quieres convertir en celdas vacías</label>
-<input id="markers" type="text" placeholder="Ej. N/A, NULL, sin dato">
+<input id="markers" type="text" value="N/A, NULL, NaN" placeholder="Ej. N/A, NULL, sin dato">
 <fieldset><legend>Reemplazo exacto en una columna (opcional)</legend>
 <label for="column">Columna</label><select id="column"></select>
 <label for="find">Valor a buscar</label><input id="find" type="text">
 <label for="replace">Valor nuevo</label><input id="replace" type="text">
 </fieldset>
+<h3>Diagnóstico y filas con problemas</h3>
+<p class="muted">Los atípicos se señalan con la regla de 1,5 veces el rango intercuartílico. Los valores detectados quedan disponibles para revisión.</p>
+<button id="scanQuality" type="button">Actualizar diagnóstico</button>
+<label for="qualityKind">Problema que quieres revisar</label>
+<select id="qualityKind">
+<option value="missing">Celdas faltantes</option><option value="duplicate">Filas duplicadas</option>
+<option value="blank">Filas vacías</option><option value="outlier">Valores atípicos</option>
+<option value="mixed">Posibles tipos inconsistentes</option>
+</select>
+<p id="qualitySummary" role="status"></p>
+<div id="qualityRows" class="scroll"></div>
+<p id="qualityPage" role="status"></p>
+<button id="qualityPrev" type="button">Anterior</button><button id="qualityNext" type="button">Siguiente</button>
+<div id="qualityDetail" hidden></div>
+<fieldset><legend>Completar celdas faltantes al exportar el CSV</legend>
+<label for="fillColumn">Columna</label><select id="fillColumn"></select>
+<label for="fillMethod">Método</label>
+<select id="fillMethod">
+<option value="keep">Conservar vacíos</option><option value="median">Mediana · numéricos</option>
+<option value="mean">Media · numéricos</option><option value="mode">Moda · valor más frecuente</option>
+<option value="constant">Valor fijo</option>
+</select>
+<div id="fillConstantField" hidden><label for="fillConstant">Valor fijo</label><input id="fillConstant" type="text"></div>
+<p class="muted">Para evaluar modelos, la imputación numérica se calcula con el conjunto de entrenamiento. El relleno elegido aquí se usa en la vista y el CSV limpios.</p>
+</fieldset>
+<p id="imputationStatus" role="status"></p>
+
 <button id="apply">Aplicar limpieza</button>
 </section>
 <section id="result" hidden>
@@ -242,8 +269,11 @@ function refresh() {
     markers:new Set(byId("markers").value.split(",").map(value=>value.trim().toLowerCase()).filter(Boolean)),
     column:column === "" ? -1 : Number(column), find:byId("find").value, replace:byId("replace").value
   });
-  cleaned = output;
-  prepareMining();
+  const imputation = fillMissing(output, readImputation());
+  cleaned = imputation.rows;
+  prepareMining(output);
+  showQuality();
+  byId("imputationStatus").textContent = describeImputation(imputation);
   byId("download").disabled = false;
   byId("result").hidden = false;
   byId("summary").textContent = original.rows.length + " filas de entrada · " + output.length + " filas en el resultado · " +
@@ -252,9 +282,9 @@ function refresh() {
   byId("report").replaceChildren();
   table(byId("report"),["Columna","Vacíos de origen","Vacíos en resultado","Valores distintos en resultado"],
     original.headers.map((name,i) => [name,original.rows.filter(row=>row[i].trim()==="").length,
-      output.filter(row=>row[i].trim()==="").length,new Set(output.map(row=>row[i]).filter(value=>value.trim()!=="")).size]));
+      cleaned.filter(row=>row[i].trim()==="").length,new Set(cleaned.map(row=>row[i]).filter(value=>value.trim()!=="")).size]));
   byId("preview").replaceChildren();
-  table(byId("preview"),original.headers,output.slice(0,10));
+  table(byId("preview"),original.headers,cleaned.slice(0,10));
 }
 function showImportPage() {
   const {importHeaders,rows} = pending;
@@ -325,6 +355,7 @@ byId("confirmImport").onclick = () => {
   if (!pending) return;
   original = pending;
   resetMining();
+  initializeQuality();
   pending = undefined;
   const filename = loadedFile.name;
   loadedFile = undefined;
@@ -338,8 +369,10 @@ byId("confirmImport").onclick = () => {
   byId("status").textContent = `Archivo importado · ${filename} · ${original.rows.length} filas`;
   byId("importPreview").close();
 };
-byId("apply").onclick = refresh;
-byId("settings").oninput = () => { byId("download").disabled = true; resetMining(); };
+byId("apply").onclick = () => {
+  try { refresh(); } catch (error) { byId("imputationStatus").textContent = error.message; }
+};
+byId("settings").oninput = event => { if (event.target.id === "qualityKind") return; byId("download").disabled = true; resetMining(); };
 function csv(headers,rows) {
   return [headers,...rows].map(row => row.map(value => {
     const safe = /^[\s]*[=+@-]/.test(value) && !/^[+-]\d+(?:[.,]\d+)?(?:e[+-]?\d+)?$/i.test(value) ? "'" + value : value;
@@ -570,13 +603,13 @@ function fillColumnSelect(id) {
   if ([...select.options].some(option => option.value === previous)) select.value = previous;
 }
 
-function prepareMining() {
-  if (!cleaned.length) { resetMining(); return; }
+function prepareMining(rows) {
+  if (!rows.length) { resetMining(); return; }
   const headers = original.headers;
-  data = {headers, rows:cleaned, columns:headers.map((name,index) => {
-    const values = cleaned.map(row => row[index]).filter(value => !missing(value));
+  data = {headers, rows, columns:headers.map((name,index) => {
+    const values = rows.map(row => row[index]).filter(value => !missing(value));
     return {name,index,counts:frequencies(values),numbers:values.length > 0 && values.every(numeric),
-      blanks:cleaned.length - values.length};
+      blanks:rows.length - values.length};
   })};
   const overview = byId("overview");
   overview.replaceChildren();
@@ -629,7 +662,7 @@ function sampleMaintenance() {
     const items = i%5 === 0 ? ["Frenos","Aceite","Filtro"] : i%3 === 0 ? ["Neumáticos","Alineación"] : ["Aceite","Filtro"];
     items.forEach((item,j) => {
       const cost = 35 + age*8 + i*2 + j*10;
-      rows.push([i,item,mileage,age,cost,cost>=160 ? "Sí" : "No"].join(","));
+      rows.push([i,item,i===99 && j===0 ? 600000 : mileage,i===7 && j===0 ? "" : age,cost,cost>=160 ? "Sí" : "No"].join(","));
     });
   }
   rows.push(rows[1]);
@@ -734,6 +767,154 @@ byId("saveReport").onclick = () => {
   link.href = url; link.download = "informe-mineria.txt"; link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
+const issueNames = {missing:"celdas faltantes", duplicate:"filas duplicadas", blank:"filas vacías",
+  outlier:"valores atípicos", mixed:"posibles tipos inconsistentes"};
+const qualityPageSize = 25;
+const issueLimit = 5000;
+let qualityReport, qualityPage = 0;
+
+function markerSet(value) {
+  return new Set(value.split(",").map(marker => marker.trim().toLowerCase()).filter(Boolean));
+}
+
+function scanIssues(rows, rules) {
+  const report = Object.fromEntries(Object.keys(issueNames).map(key => [key,{count:0,details:[]}]));
+  const record = (key,row,column,detail) => {
+    const issue = report[key];
+    issue.count++;
+    if (issue.details.length < issueLimit) issue.details.push({row,column,detail});
+  };
+  const valueOf = cell => rules.markers.has(cell.trim().toLowerCase()) ? "" : rules.trim ? cell.trim() : cell;
+  const known = new Map();
+  rows.forEach((row,index) => {
+    const values = row.map(valueOf);
+    values.forEach((value,column) => {
+      if (value.trim() === "") record("missing",index,column,row[column].trim() ? "Marcador de valor faltante" : "Celda vacía");
+    });
+    if (values.every(value => value.trim() === "")) { record("blank",index,null,"Todas las celdas están vacías o son marcadores."); return; }
+    const key = JSON.stringify(values);
+    if (known.has(key)) record("duplicate",index,null,"Coincide con la fila "+(known.get(key)+1)+".");
+    else known.set(key,index);
+  });
+  for (let column=0; column<rows[0].length; column++) {
+    const values = rows.map((row,index) => ({index,text:valueOf(row[column]).trim()})).filter(cell => cell.text !== "");
+    const numbers = values.filter(cell => numeric(cell.text));
+    if (numbers.length >= 3 && numbers.length < values.length && numbers.length >= 0.8*values.length) {
+      values.filter(cell => !numeric(cell.text)).forEach(cell =>
+        record("mixed",cell.index,column,"Texto en una columna mayormente numérica."));
+    }
+    if (numbers.length < 4 || numbers.length < 0.8*values.length) continue;
+    const sorted = sortedNumbers(numbers.map(cell => cell.text));
+    const q1=quantile(sorted,.25), q3=quantile(sorted,.75);
+    const low=q1-1.5*(q3-q1), high=q3+1.5*(q3-q1);
+    numbers.forEach(cell => {
+      const value = asNumber(cell.text);
+      if (value < low || value > high) record("outlier",cell.index,column,"Intervalo IQR: "+format(low)+" a "+format(high)+".");
+    });
+  }
+  return report;
+}
+
+function showQuality() {
+  qualityReport = scanIssues(original.rows,{trim:byId("trim").checked,markers:markerSet(byId("markers").value)});
+  byId("qualitySummary").textContent = Object.entries(issueNames).map(([key,label]) => qualityReport[key].count + " " + label).join(" · ");
+  qualityPage = 0;
+  showIssuesPage();
+}
+
+function showIssueRow(index) {
+  const detail = byId("qualityDetail");
+  detail.replaceChildren();
+  detail.hidden = false;
+  element("h4","Datos originales de la fila "+(index+1),detail);
+  table(detail,["Columna","Valor"],original.headers.map((header,i)=>[header,original.rows[index][i]]));
+}
+
+function showIssuesPage() {
+  byId("qualityDetail").hidden = true;
+  const {details,count} = qualityReport[byId("qualityKind").value||"missing"];
+  const start = qualityPage*qualityPageSize, end = Math.min(details.length,start+qualityPageSize);
+  const container = byId("qualityRows");
+  container.replaceChildren();
+  if (details.length) {
+    const grid = element("table","",container);
+    const head = grid.createTHead().insertRow();
+    ["Fila original","Columna","Valor original","Detalle",""].forEach(label => element("th",label,head).scope = "col");
+    const body = grid.createTBody();
+    for (const issue of details.slice(start,end)) {
+      const line = body.insertRow();
+      element("td",issue.row+1,line);
+      element("td",issue.column === null ? "Fila completa" : original.headers[issue.column],line);
+      element("td",issue.column === null ? "—" : original.rows[issue.row][issue.column].trim() === "" ? "(vacío)" : original.rows[issue.row][issue.column],line);
+      element("td",issue.detail,line);
+      const button = element("button","Ver fila",element("td","",line));
+      button.type = "button";
+      button.onclick = () => showIssueRow(issue.row);
+    }
+  }
+  byId("qualityPage").textContent = count ? "Casos "+(start+1)+"–"+end+" de "+count+(count>details.length ? " · Se pueden revisar los primeros "+issueLimit+"." : "") : "Sin casos de este tipo.";
+  byId("qualityPrev").disabled = start === 0;
+  byId("qualityNext").disabled = end === details.length;
+}
+
+function readImputation() {
+  const selected = byId("fillColumn").value;
+  return {method:byId("fillMethod").value||"keep",column:selected === "" ? null : Number(selected),
+    constant:byId("fillConstant").value.trim()};
+}
+
+function fillMissing(rows,{method,column,constant}) {
+  const removed = {rows,filled:0,skipped:0};
+  if (!rows.length || method === "keep") return removed;
+  if (method === "constant" && !constant) throw new Error("Escribe el valor fijo antes de aplicar la limpieza.");
+  const replacements = new Map();
+  let skipped = 0;
+  const columns = column === null ? Object.keys(rows[0]).map(Number) : [column];
+  for (const index of columns) {
+    const values = rows.map(row => row[index].trim()).filter(Boolean);
+    if (values.length === rows.length) continue;
+    let replacement;
+    if (method === "constant") replacement = constant;
+    else if (method === "mode" && values.length) replacement = frequencies(values)[0][0];
+    else if (values.length && values.every(numeric)) {
+      const numbers = sortedNumbers(values);
+      const scale = Math.max(Math.abs(numbers[0]),Math.abs(numbers.at(-1)),1);
+      const result = method === "median" ? quantile(numbers,.5) : average(numbers.map(number => number/scale))*scale;
+      if (Number.isFinite(result)) replacement = String(result);
+    }
+    if (replacement === undefined) skipped++;
+    else replacements.set(index,replacement);
+  }
+  let filled = 0;
+  const updated = rows.map(row => row.map((value,index) => {
+    if (value.trim() || !replacements.has(index)) return value;
+    filled++;
+    return replacements.get(index);
+  }));
+  return {rows:updated,filled,skipped};
+}
+
+function describeImputation(result) {
+  return result.filled+" celdas completadas en el CSV de salida."+ (result.skipped ? " "+result.skipped+" columnas con vacíos quedaron fuera por su tipo o por falta de valores para calcular el relleno." : "");
+}
+
+function initializeQuality() {
+  const selector = byId("fillColumn");
+  selector.replaceChildren();
+  element("option","Todas las columnas compatibles",selector).value = "";
+  original.headers.forEach((header,i) => element("option",header,selector).value = i);
+  byId("fillMethod").value = "keep";
+  byId("fillConstant").value = "";
+  byId("fillConstantField").hidden = true;
+  byId("imputationStatus").textContent = "";
+  showQuality();
+}
+
+byId("scanQuality").onclick = showQuality;
+byId("qualityKind").onchange = () => { qualityPage = 0; showIssuesPage(); };
+byId("qualityPrev").onclick = () => { qualityPage--; showIssuesPage(); };
+byId("qualityNext").onclick = () => { qualityPage++; showIssuesPage(); };
+byId("fillMethod").onchange = () => { byId("fillConstantField").hidden = byId("fillMethod").value !== "constant"; };
 
 </script>
 </html>
