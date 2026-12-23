@@ -28,7 +28,7 @@ dialog::backdrop{background:#102721aa}
 #importTable th{position:sticky;top:0}
 #importRange{margin:0 auto 0 0}button:disabled{opacity:.55;cursor:default}.secondary{background:white;color:#195f4c;border:1px solid #81948c}.secondary:hover{background:#eef3ed}
 </style>
-<header><h1>Minería de datos</h1><p>Prepara tu archivo, aplica una técnica y documenta la decisión.</p></header>
+<style>#importTable table{min-width:max-content}#importTable td,#importTable th{min-width:8rem}#importTable td:first-child,#importTable th:first-child{position:sticky;left:0;min-width:4rem;background:#eef3ed}#importTable th:first-child{z-index:2}</style><header><h1>Minería de datos</h1><p>Prepara tu archivo, aplica una técnica y documenta la decisión.</p></header>
 <main>
 <section>
 <h2>1. Importar, comprender y delimitar el problema</h2>
@@ -46,7 +46,11 @@ dialog::backdrop{background:#102721aa}
 <h2 id="importTitle">Revisar datos antes de importar</h2>
 <p id="importDescription" class="muted"></p>
 </div>
-<div id="importTable"></div>
+<div class="import-top" style="display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:end;padding-block:.25rem">
+<div style="flex:1 1 260px"><label for="importSearch">Buscar en los datos</label><input id="importSearch" type="search" style="width:100%;padding:.55rem" placeholder="Busca un valor o un número de fila"></div>
+<button id="pythonCheck" type="button" class="secondary">Verificar con Python</button>
+<p id="pythonStatus" role="status" hidden style="flex-basis:100%;margin:0"></p></div>
+<div id="importTable" role="region" aria-label="Datos originales" tabindex="0"></div>
 <div class="import-actions">
 <p id="importRange" role="status"></p>
 <button id="importPrevious" type="button" class="secondary">Anterior</button>
@@ -69,6 +73,7 @@ dialog::backdrop{background:#102721aa}
 </details>
 <h4 id="qualityHeading">Diagnóstico y filas con problemas</h4>
 <p id="qualityVerdict" role="status" style="border-left:4px solid currentColor;padding:.65rem .85rem;background:#f4f6f0;font-weight:650"></p>
+<div id="issueShortcuts" aria-label="Abrir listas de problemas"></div>
 <p class="muted">Los atípicos se señalan con la regla de 1,5 veces el rango intercuartílico. Los valores detectados quedan disponibles para revisión.</p>
 <button id="scanQuality" type="button">Actualizar diagnóstico</button>
 <label for="qualityKind">Problema que quieres revisar</label>
@@ -326,23 +331,12 @@ function refresh() {
   byId("preview").replaceChildren();
   table(byId("preview"),original.headers,cleaned.slice(0,10));
 }
-function showImportPage() {
-  const {importHeaders,rows} = pending;
-  const start = importPage * pageSize;
-  const end = Math.min(start + pageSize,rows.length);
-  byId("importTable").replaceChildren();
-  table(byId("importTable"),importHeaders.map(value => value || "(sin nombre)"),rows.slice(start,end));
-  byId("importTable").scrollTop = 0;
-  byId("importRange").textContent = `Filas ${start+1}–${end} de ${rows.length} · ${importHeaders.length} columnas`;
-  byId("importPrevious").disabled = start === 0;
-  byId("importNext").disabled = end === rows.length;
-}
 function load() {
   const status = byId("status");
   try {
     const separator = byId("separator").value;
     pending = read(loadedFile.source,loadedFile.name,separator === "tab" ? "\t" : separator);
-    importPage = 0;
+    resetImportTools();
     showImportPage();
     const separatorName = {",":"coma",";":"punto y coma","\t":"tabulación"}[pending.delimiter];
     byId("importDescription").textContent = [loadedFile.name,loadedFile.encoding || "UTF-8",
@@ -385,6 +379,7 @@ byId("separator").onchange = () => { if (loadedFile) load(); };
 byId("importPrevious").onclick = () => { importPage--; showImportPage(); };
 byId("importNext").onclick = () => { importPage++; showImportPage(); };
 function cancelImport() {
+  stopPython();
   pending = undefined;
   loadedFile = undefined;
   byId("file").value = "";
@@ -396,6 +391,7 @@ byId("cancelImport").onclick = cancelImport;
 byId("importPreview").oncancel = event => { event.preventDefault(); cancelImport(); };
 byId("confirmImport").onclick = () => {
   if (!pending) return;
+  stopPython();
   original = pending;
   resetMining();
   initializeQuality();
@@ -825,10 +821,12 @@ function markerSet(value) {
 
 function scanIssues(rows, rules) {
   const report = Object.fromEntries(Object.keys(issueNames).map(key => [key,{count:0,details:[]}]));
-  const record = (key,row,column,detail) => {
+  const record = (key,row,column,detail,originalIndex = null) => {
     const issue = report[key];
     issue.count++;
-    if (issue.details.length < issueLimit) issue.details.push({row,column,detail});
+    if (issue.details.length < issueLimit || key === "duplicate" || key === "outlier") {
+      issue.details.push({row,column,detail,originalIndex});
+    }
   };
   const valueOf = cell => rules.markers.has(cell.trim().toLowerCase()) ? "" : rules.trim ? cell.trim() : cell;
   const known = new Map();
@@ -839,7 +837,7 @@ function scanIssues(rows, rules) {
     });
     if (values.every(value => value.trim() === "")) { record("blank",index,null,"Todas las celdas están vacías o son marcadores."); return; }
     const key = JSON.stringify(values);
-    if (known.has(key)) record("duplicate",index,null,"Coincide con la fila "+(known.get(key)+1)+".");
+    if (known.has(key)) record("duplicate",index,null,"Coincide con la fila "+(known.get(key)+1)+".",known.get(key));
     else known.set(key,index);
   });
   for (let column=0; column<rows[0].length; column++) {
@@ -863,7 +861,7 @@ function scanIssues(rows, rules) {
 
 function showQuality() {
   qualityReport = scanIssues(original.rows,{trim:byId("trim").checked,markers:markerSet(byId("markers").value)});
-  const counts = Object.entries(issueNames).map(([key,label]) => ({count:qualityReport[key].count,label}));
+  const counts = Object.entries(issueNames).map(([key,label]) => ({key,count:qualityReport[key].count,label}));
   const describe = ({count,label}) => count + " " + label;
   const detected = counts.filter(issue => issue.count > 0);
   const verdict = byId("qualityVerdict");
@@ -871,16 +869,31 @@ function showQuality() {
   verdict.textContent = detected.length ? "Esta base tiene problemas para revisar. " + detected.map(describe).join(" · ") + "." :
     "No se detectaron problemas con las comprobaciones aplicadas.";
   byId("qualitySummary").textContent = counts.map(describe).join(" · ");
+  const shortcuts = byId("issueShortcuts");
+  shortcuts.replaceChildren();
+  for (const issue of detected) {
+    const shortcut = element("button","Ver "+describe(issue),shortcuts);
+    shortcut.type = "button";
+    shortcut.onclick = () => {
+      byId("qualityKind").value = issue.key;
+      qualityPage = 0;
+      showIssuesPage();
+      byId("qualityRows").scrollIntoView?.({block:"nearest"});
+    };
+  }
   qualityPage = 0;
   showIssuesPage();
 }
 
-function showIssueRow(index) {
+function showIssueRow(index, originalIndex = null) {
   const detail = byId("qualityDetail");
   detail.replaceChildren();
   detail.hidden = false;
   element("h4","Datos originales de la fila "+(index+1),detail);
-  table(detail,["Columna","Valor"],original.headers.map((header,i)=>[header,original.rows[index][i]]));
+  const comparison = originalIndex === null ? [] : [originalIndex];
+  table(detail,["Columna","Fila "+(index+1),...comparison.map(row=>"Fila original "+(row+1))],
+    original.headers.map((header,i)=>[header,original.rows[index][i],...comparison.map(row=>original.rows[row][i])]));
+  detail.scrollIntoView?.({block:"nearest"});
 }
 
 function showIssuesPage() {
@@ -900,9 +913,9 @@ function showIssuesPage() {
       element("td",issue.column === null ? "Fila completa" : original.headers[issue.column],line);
       element("td",issue.column === null ? "—" : original.rows[issue.row][issue.column].trim() === "" ? "(vacío)" : original.rows[issue.row][issue.column],line);
       element("td",issue.detail,line);
-      const button = element("button","Ver fila",element("td","",line));
+      const button = element("button",issue.originalIndex === null ? "Ver fila" : "Comparar filas",element("td","",line));
       button.type = "button";
-      button.onclick = () => showIssueRow(issue.row);
+      button.onclick = () => showIssueRow(issue.row,issue.originalIndex);
     }
   }
   byId("qualityPage").textContent = count ? "Casos "+(start+1)+"–"+end+" de "+count+(count>details.length ? " · Se pueden revisar los primeros "+issueLimit+"." : "") : "Sin casos de este tipo.";
@@ -1027,6 +1040,119 @@ function compareColumns() {
 byId("compareColumns").onclick = compareColumns;
 byId("scanQuality").onclick = () => { showUnderstanding(); showQuality(); };
 for (const id of ["goal","unit","initialDecision","success"]) byId(id).oninput = clearEvaluation;
+let importMatches = [], importSearchTimer, pythonTimer, pythonWorker;
+
+function stopPython() {
+  clearTimeout(importSearchTimer);
+  clearTimeout(pythonTimer);
+  pythonWorker?.terminate();
+  pythonWorker = undefined;
+}
+
+function resetImportTools() {
+  stopPython();
+  importPage = 0;
+  byId("importSearch").value = "";
+  byId("pythonCheck").disabled = false;
+  byId("pythonStatus").hidden = true;
+  importMatches = pending.rows.map((_,index) => index);
+}
+
+function showImportPage() {
+  if (!pending) return;
+  const start = importPage*pageSize, end = Math.min(start+pageSize,importMatches.length);
+  const container = byId("importTable");
+  container.replaceChildren();
+  if (!importMatches.length) element("p","No hay filas que coincidan con la búsqueda.",container);
+  else table(container,["Fila",...pending.importHeaders.map(value=>value||"(sin nombre)")],
+    importMatches.slice(start,end).map(index=>[index+1,...pending.rows[index]]));
+  container.scrollTop = 0;
+  const range = end ? "Filas "+(start+1)+"–"+end+" de "+importMatches.length : "0 coincidencias";
+  const filtered = byId("importSearch").value.trim() ? " · "+pending.rows.length+" filas en el archivo" : "";
+  byId("importRange").textContent = range+" · "+pending.headers.length+" columnas"+filtered;
+  byId("importPrevious").disabled = start === 0;
+  byId("importNext").disabled = end === importMatches.length;
+}
+
+function searchImport() {
+  if (!pending) return;
+  const query = byId("importSearch").value.trim().toLocaleLowerCase("es");
+  importMatches = pending.rows.flatMap((row,index) => !query || String(index+1) === query ||
+    row.some(value=>value.toLocaleLowerCase("es").includes(query)) ? [index] : []);
+  importPage = 0;
+  showImportPage();
+}
+
+byId("importSearch").oninput = () => {
+  clearTimeout(importSearchTimer);
+  importSearchTimer = setTimeout(searchImport,140);
+};
+
+function runAuditWorker() {
+  self.onmessage = async ({data}) => {
+    try {
+      const runtime = "https://cdn.jsdelivr.net/pyodide/v0.29.2/full/";
+      const {loadPyodide} = await import(runtime+"pyodide.mjs");
+      const python = await loadPyodide({indexURL:runtime});
+      const globals = python.toPy({payload:JSON.stringify(data)});
+      try {
+        const result = await python.runPythonAsync(`
+import json
+
+def audit_table(text):
+    table = json.loads(text)
+    rows = table["rows"]
+    width = len(table["headers"])
+    blank_cells = blank_rows = duplicates = 0
+    seen = set()
+    for row in rows:
+        values = tuple(value.strip() for value in row)
+        missing = sum(not value for value in values)
+        blank_cells += missing
+        if missing == width:
+            blank_rows += 1
+        elif values in seen:
+            duplicates += 1
+        else:
+            seen.add(values)
+    return json.dumps([len(rows), width, blank_cells, blank_rows, duplicates])
+
+audit_table(payload)
+`,{globals});
+        self.postMessage(JSON.parse(result));
+      } finally { globals.destroy(); }
+    } catch { self.postMessage(null); }
+  };
+}
+
+byId("pythonCheck").onclick = () => {
+  if (!pending || pythonWorker) return;
+  const button = byId("pythonCheck"), status = byId("pythonStatus");
+  button.disabled = true;
+  status.hidden = false;
+  status.textContent = "Cargando Python en el navegador. La verificación requiere internet para descargar el motor.";
+  const finish = data => {
+    stopPython();
+    button.disabled = false;
+    if (!data) {
+      status.textContent = "Python no pudo iniciarse. Puedes seguir revisando e importar el archivo.";
+      return;
+    }
+    const [rows,columns,cells,empty,duplicates] = data.map(format);
+    status.textContent = `Python verificó ${rows} filas y ${columns} columnas · Celdas vacías: ${cells} · Filas vacías: ${empty} · Duplicados al recortar espacios: ${duplicates}.`;
+  };
+  const source = "("+runAuditWorker.toString()+")()";
+  const url = URL.createObjectURL(new Blob([source],{type:"text/javascript"}));
+  try {
+    const worker = new Worker(url,{type:"module"});
+    pythonWorker = worker;
+    worker.onerror = () => { if (worker === pythonWorker) finish(null); };
+    worker.onmessage = ({data}) => { if (worker === pythonWorker) finish(data); };
+    pythonTimer = setTimeout(()=>finish(null),60000);
+    worker.postMessage({headers:pending.headers,rows:pending.rows});
+  } catch { finish(null); }
+  finally { setTimeout(()=>URL.revokeObjectURL(url),1000); }
+};
 
 </script>
 </html>
